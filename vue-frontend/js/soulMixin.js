@@ -2,8 +2,12 @@
 // 招魂码不是账号: 8 位随机码, 本机先生成, 联网时把结局/死法/成就/周目并到云端(并集), 换设备输码即可找回。
 import { apiGet, apiPost } from './api.js?v=20261012-end';
 import { KEYS, readJSON, writeJSON, readRaw, writeRaw } from './storage.js?v=20261012-end';
-import { NODES } from './nodes.js?v=20261012-end';
+import { NODES } from './nodes.js?v=20261214-story3';
 
+import { gameRuntime } from './rpg/runtimeInstance.js?v=20261214-story3';
+
+// 每个结局回看时只用本机保存的节点和影响正文的选项。
+const REPLAY_KEY = 'hhs_ending_replay';
 const SOUL_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const SOUL_KEY = 'hhs_soul';
 const RUNS_KEY = 'hhs_runs';
@@ -50,6 +54,7 @@ const pad2 = (n) => String(n).padStart(2, '0');
 export const soulMixin = {
     data() {
         return {
+            endingReplays: readJSON(REPLAY_KEY, {}) || {},
             soulCode: '',
             soulInput: '',
             soulMsg: '',
@@ -64,11 +69,12 @@ export const soulMixin = {
         soulCodeText() { return fmtSoul(this.soulCode); },
         endingGallery() {
             return (this.allEndingCodes || []).slice().sort().map((code) => {
-                const n = ENDING_NODE[code] || {};
+                const saved = NODES[this.endingReplays[code]?.id];
+                const n = saved?.endingCode === code ? saved : ENDING_NODE[code] || {};
                 const unlocked = this.endingCollection.includes(code);
                 return {
                     code, unlocked,
-                    name: unlocked ? this.getEndingName(code) : '未 解',
+                    name: unlocked ? (n.endingName || this.getEndingName(code)) : '未 解',
                     cg: n.endingCG || '',
                     hint: ENDING_HINTS[code] || '……',
                     legendary: code === 'H' || code === 'G',
@@ -208,9 +214,9 @@ export const soulMixin = {
                 const isDeath = !!node.isDeath;
                 const name = node.endingName || node.deathName || '深渊注视';
                 const kicker = isDeath ? ((node.chapter || '') + ' · 死法') : ((node.chapter || '') + ' · 结局 ' + (node.endingCode || ''));
-                const cgSrc = node.endingCG || node.deathCG || this.bgImageUrl || 'img/ui2/bg_title.webp';
-                try { await Promise.all(['700 48px "HHY-LC"', '400 24px "HHY-MSZ"'].map((f) => document.fonts.load(f))); } catch (e) {}
-                const [cg, title, qr, seal] = await Promise.all([loadImg(cgSrc), loadImg('img/ui2/title.webp'), loadImg('img/ui2/qr.png'), loadImg(isDeath ? 'img/ui2/seal_mo.webp' : 'img/ui2/seal_zhong.webp')]);
+                const cgSrc = node.endingCG || node.deathCG || this.bgImageUrl || 'img/ui2/courtyard-night.webp';
+                try { await Promise.all(['400 108px "HHY-Title"', '400 30px "HHY-Serif"'].map((f) => document.fonts.load(f))); } catch (e) {}
+                const [cg, qr, seal] = await Promise.all([loadImg(cgSrc), loadImg('img/ui2/qr.png'), loadImg(isDeath ? 'img/ui2/seal_mo.webp' : 'img/ui2/seal_zhong.webp')]);
 
                 const W = 1080, H = 1440;
                 const canvas = document.createElement('canvas');
@@ -237,22 +243,23 @@ export const soulMixin = {
                 ctx.fillStyle = g; ctx.fillRect(0, 0, W, cgH);
 
                 // 顶部: 游戏标题
-                if (title) {
-                    const tw = 420, th = tw * title.height / title.width;
-                    ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 18;
-                    ctx.drawImage(title, 48, 36, tw, th);
-                    ctx.shadowBlur = 0;
-                }
+                const kai = '"HHY-Serif","Songti SC","STSong",serif';
+                ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 18;
+                ctx.fillStyle = '#f2e2c5';
+                ctx.font = '400 108px "HHY-Title",' + kai;
+                ctx.fillText('回魂夜', 56, 140);
+                ctx.font = '400 28px ' + kai;
+                ctx.fillText('纸 人 招 魂', 144, 190);
+                ctx.shadowBlur = 0;
 
                 // 称号
-                const kai = '"KaiTi","STKaiti","Kaiti SC","楷体","Songti SC",serif';
                 ctx.textBaseline = 'alphabetic';
                 ctx.fillStyle = 'rgba(214,178,110,.95)';
                 ctx.font = '400 30px ' + kai;
                 ctx.textAlign = 'left';
                 ctx.fillText(kicker, 72, 830);
                 const big = name.length <= 3 ? 190 : (name.length <= 4 ? 160 : 120);
-                ctx.font = '700 ' + big + 'px "HHY-LC",' + kai;
+                ctx.font = '400 ' + big + 'px ' + kai;
                 ctx.fillStyle = isDeath ? '#c8281c' : '#f1e2bc';
                 ctx.shadowColor = isDeath ? 'rgba(120,0,0,.9)' : 'rgba(0,0,0,.95)'; ctx.shadowBlur = 24;
                 ctx.fillText(name, 66, 830 + big);
@@ -288,7 +295,7 @@ export const soulMixin = {
                     ctx.drawImage(qr, W - 72 - 196, H - 214, 188, 188);
                 }
                 ctx.fillStyle = '#f1e2bc';
-                ctx.font = '700 44px "HHY-LC",' + kai;
+                ctx.font = '400 44px ' + kai;
                 ctx.fillText('回魂夜 · 纸人招魂', 72, H - 160);
                 ctx.font = '400 30px ' + kai;
                 ctx.fillStyle = 'rgba(214,178,110,.95)';
@@ -344,11 +351,21 @@ export const soulMixin = {
         },
 
         // ---------- 结局图鉴 ----------
+        rememberEnding(node) {
+            const flags = {};
+            for (const c of node.condTexts || []) if (this.flags[c.flag]) flags[c.flag] = true;
+            this.endingReplays = { ...this.endingReplays, [node.endingCode]: { id: this.currentNodeId, flags } };
+            writeJSON(REPLAY_KEY, this.endingReplays);
+        },
         openEndingCard(e) {
             if (!e) return;
             if (!e.unlocked) { this.showCloseup('', e.hint, null, '未解之局 · ' + e.code, '走到它，这页纸才会显影。'); return; }
-            const n = ENDING_NODE[e.code] || {};
-            const paras = String(n.text || '').split(/\n\n+/).filter(Boolean).slice(0, 3).join('\n\n');
+            const replay = this.endingReplays[e.code];
+            const saved = NODES[replay?.id];
+            const recorded = saved?.endingCode === e.code;
+            const n = recorded ? saved : ENDING_NODE[e.code] || {};
+            // 旧存档或跨设备只有结局代号，保留原来的三段摘录，避免猜测玩家的选择。
+            const paras = recorded ? gameRuntime.storyText(n, replay.flags || {}) : String(n.text || '').split(/\n\n+/).slice(0, 3).join('\n\n');
             this.showCloseup(n.endingCG || '', paras || e.name, null, '结局 ' + e.code + ' · ' + e.name, '');
         },
     },

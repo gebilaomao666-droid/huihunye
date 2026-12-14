@@ -39,6 +39,15 @@ function createGameRuntime({ nodes, items }) {
             return nodes[nodeId] || null;
         },
 
+        // 正文和收集册按同一顺序插入玩家亲历的段落，原始节点保持不变。
+        storyText(node, flags = {}) {
+            const paragraphs = (node.text || '').split('\n\n');
+            for (const c of [...(node.condTexts || [])].reverse()) {
+                if (Boolean(flags[c.flag]) !== Boolean(c.not)) paragraphs.splice(c.at ?? paragraphs.length, 0, c.text);
+            }
+            return paragraphs.join('\n\n');
+        },
+
         normalizeItemKey,
 
         normalizeInventory,
@@ -59,7 +68,7 @@ function createGameRuntime({ nodes, items }) {
 
         // 判定选项(requireFlags + elseNext): 总是可点, 由 resolveChoiceTarget 决定去向
         canUseChoice(choice, state) {
-            if (!choice) return false;
+            if (!choice || (choice.hideFlag && this.hasFlag(state.flags, choice.hideFlag))) return false;
             if (choice.requireItem && !this.hasItem(state.inventory, choice.requireItem)) return false;
             if (choice.requireFlag && !this.hasFlag(state.flags, choice.requireFlag)) return false;
             if (choice.requireFlags && !choice.elseNext && !this.hasAllFlags(state.flags, choice.requireFlags)) return false;

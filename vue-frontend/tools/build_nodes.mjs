@@ -2,7 +2,7 @@
 //   node tools/build_nodes.mjs            生成 js/nodes.js
 //   node tools/build_nodes.mjs --check    只解析+校验, 不写文件
 // 数据来源: docs/剧情定稿/*.md (格式见 FORMAT.md, 解析器与 _work/story/check_story.mjs 同源)
-// 画面数据(背景/立绘/CG/热点坐标/特写图)来自本文件的 PRESENT 表 + tools/_nodes_old_backup.js 里同 id 的旧数据。
+// 场景和结局由 PRESENT 指定。特写优先按热点 id 匹配，其余沿用旧表的同名图。
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,10 +50,16 @@ function parseFile(file) {
             if (/^### 选项$/.test(l)) { sub = { kind: 'choices' }; quote = null; return; }
             if ((m = l.match(/^### 热点 (\w+)\s*｜\s*(.+)$/))) { sub = { kind: 'hs', id: m[1], label: m[2], f: {}, closeup: [] }; cur.hotspots.push(sub); quote = null; return; }
             if ((m = l.match(/^### 谜题 (\w+)$/))) { sub = { kind: 'pz', id: m[1], node: cur.id, f: {} }; cur.puzzles.push(sub); puzzles[m[1]] = sub; quote = null; return; }
-            if ((m = l.match(/^### 条件段 (!?\w+)$/))) { sub = { kind: 'cond', expr: m[1], paras: [] }; cur.conds.push(sub); quote = sub.paras; return; }
+            if ((m = l.match(/^### 条件段 (!?\w+)$/))) { sub = { kind: 'cond', expr: m[1], at: cur.textParas.filter(Boolean).length, paras: [] }; cur.conds.push(sub); quote = sub.paras; return; }
             if (/^### /.test(l)) { errors.push(`无法识别的小节 ${l} (${where})`); return; }
         }
-        if (l === '正文:') { quote = cur.textParas; return; }
+        if (l === '正文:') {
+            sub = null;
+            quote = cur.textParas;
+            // 条件段之后可继续写通用正文，从新段落起笔。
+            if (quote.length && quote.at(-1)) quote.push('');
+            return;
+        }
         if (l === '特写:' && sub && sub.kind === 'hs') { quote = sub.closeup; return; }
         if (/^>/.test(l)) { if (quote) pushQuote(l); return; }
         if (l.trim() === '') return;
@@ -91,88 +97,126 @@ function loadBackup() {
 const OLD = loadBackup();
 
 // ---------------- 画面配置(新剧情专用; 不写的字段沿用旧数据) ----------------
-// 立绘: 不在表里的节点一律隐藏立绘(旧数据的立绘与新剧情多处对不上, 例如 node10x_altar “她不在前头”)
-const CHARACTERS = {
-    node13b: { character: 'img/char/it_shadow.jpg', characterEmotion: 'ghost', characterPosition: 'center', characterFlicker: true },
-    node14: { character: 'img/char/bride_paper.jpg', characterEmotion: 'ghost', characterPosition: 'center', characterFlicker: true },
-    node_dead_shadow: { character: 'img/char/it_shadow.jpg', characterEmotion: 'ghost', characterPosition: 'center' },
-    node8x_hall: { character: 'img/char/mother.jpg', characterEmotion: 'fade', characterPosition: 'right' },
-    node8x_mother: { character: 'img/char/mother.jpg', characterEmotion: 'fade', characterPosition: 'right' },
-    node8x_mother_free: { character: 'img/char/mother.jpg', characterEmotion: 'normal', characterPosition: 'right' },
-    node28: { character: 'img/char/bride_paper.jpg', characterEmotion: 'ghost', characterPosition: 'right', characterFlicker: true },
-    node29: { character: 'img/char/bride_paper.jpg', characterEmotion: 'ghost', characterPosition: 'right' },
-    node29b: { character: 'img/char/grandpa_normal.jpg', characterEmotion: 'fade', characterPosition: 'left' },
-    // 2026-10-09 美术 v2 接入
-    node26: { character: 'img/char/mirror_player.jpg', characterEmotion: 'ghost', characterPosition: 'right' }
-    // 司机(爹)立绘 art_v2/final/char/driver.webp 已出: 结局节点直接进结局 CG 不显示立绘, 能露面的只有第一章 node01/node01_explore(第一章公交按用户要求不动), 暂不接
-};
-// 新节点的背景/死亡CG/结局CG(旧数据里同 id 的会自动沿用)
-// 2026-10-09 美术 v2: 定稿锚点图接入(见 art_v2/manifest.json); 第一章公交相关的图不动
+// 人物已经画在场景里，说话人单独标注，避免重复叠加立绘。
 const PRESENT = {
-    node01: { fx: 'flicker' },
-    node01_explore: { sceneImage: 'img/bg/ch01_bus.jpg', fx: 'flicker' },
-    node_dead_wild: { bgImage: 'img/bg/ch01_bus.jpg', deathCG: 'img/death/death_06_bus.jpg', fx: 'flicker' },
-    node05: { sceneImage: 'img/bg/ch01_dead_frogs.jpg' },
-    node05b: { sceneImage: 'img/closeup/shoes_inward.webp' },
-    node_dead3_v2: { deathCG: 'img/death/death_double.webp' },
-    node08b: { sceneImage: 'img/closeup/door_red_eye_wide.webp' },
-    node08c: { camAlert: true },
-    node_dead2: { deathCG: 'img/death/death_answer.webp' },
-    // 二周目(爷爷视角): 全部复用一周目素材
-    ng_01: { bgImage: 'img/ending/ending_g_keeper.webp', sceneImage: 'img/ending/ending_g_keeper.webp' },
-    ng_01b: { bgImage: 'img/ending/ending_g_keeper.webp' },
-    ng_dead2: { bgImage: 'img/ending/ending_g_keeper.webp', deathCG: 'img/death/death_07_paper_replace.jpg' },
-    ng_02: { bgImage: 'img/bg/ch02_living_room.jpg', sceneImage: 'img/bg/ch02_living_room.jpg', character: 'img/char/bride_paper.jpg' },
-    ng_02_explore: { bgImage: 'img/bg/ch02_hall_explore_v2.jpg', sceneImage: 'img/bg/ch02_hall_explore_v2.jpg' },
-    ng_03: { bgImage: 'img/bg/ch05_shrine.jpg', sceneImage: 'img/bg/ch05_shrine.jpg' },
-    ng_dead1: { bgImage: 'img/bg/ch05_shrine.jpg', deathCG: 'img/death/death_12_wedding.jpg' },
-    ng_04: { bgImage: 'img/bg/ch05_shrine.jpg', character: 'img/char/bride_paper.jpg' },
-    ng_04b: { bgImage: 'img/bg/ch05_shrine.jpg', character: 'img/char/bride_paper.jpg' },
-    ng_05: { bgImage: 'img/bg/ch05_shrine.jpg', sceneImage: 'img/closeup/veil_embroidery_wide.webp', character: 'img/char/bride_paper.jpg' },
-    ng_06: { bgImage: 'img/bg/ch05_fog_hall.webp', sceneImage: 'img/death/death_11_coffin.webp' },
-    ng_07: { bgImage: 'img/bg/ch02_living_room.jpg', sceneImage: 'img/closeup/closeup_ritual_bone_charm.png' },
-    ng_08: { bgImage: 'img/bg/ch09_beam.webp', sceneImage: 'img/bg/ch09_beam.webp' },
-    ng_08b: { bgImage: 'img/bg/ch09_beam.webp' },
-    ng_09: { bgImage: 'img/bg/ch02_living_room.jpg', character: 'img/char/grandpa_normal.jpg' },
-    ng_endZ: { endingCG: 'img/ending/ending_z_paper.webp' },
-    ng_endY: { endingCG: 'img/bg/ch05_fog_hall.webp' },
-    node11: { sceneImage: 'img/bg/ch03_kitchen.jpg', bgImage: 'img/bg/ch03_kitchen.jpg' },
-    node12: { bgImage: 'img/bg/ch03_kitchen.jpg' },
-    node_dead3: { bgImage: 'img/bg/ch02_living_room.jpg', deathCG: 'img/death/death_11_coffin.webp' },
-    node13: { bgImage: 'img/bg/ch04_paper_circle.webp' },
-    node13b: { bgImage: 'img/bg/ch04_paper_circle.webp' },
-    node14: { sceneImage: 'img/bg/ch04_paper_circle.webp', bgImage: 'img/bg/ch04_paper_circle.webp' },
-    node15: { bgImage: 'img/bg/ch04_paper_circle.webp', sceneImage: 'img/closeup/paper_eye_mole.webp' },
-    node_dead4: { deathCG: 'img/death/death_04_sacrifice.jpg' },
-    node17: { bgImage: 'img/bg/ch05_fog_hall.webp' },
-    node_dead6: { deathCG: 'img/death/death_03_lookback.jpg' },
-    node_dead7: { deathCG: 'img/death/death_12_wedding.jpg' },
-    node22b: { sceneImage: 'img/bg/under_bed.jpg' },
-    node23: { sceneImage: 'img/bg/ch06_bridal_room.webp' },
-    node_after_genealogy: { bgImage: 'img/bg/ch04_basement.jpg', sceneImage: 'img/closeup/veil_embroidery_wide.webp' },
-    node_explore_cave: { sceneImage: 'img/bg/ch04_basement.jpg' },
-    node_dead_cave: { deathCG: 'img/death/death_10_blood_curse.jpg' },
-    node_puzzle_fail: { deathCG: 'img/death/death_05_suffocate.jpg' },
-    node_dead_bride: { deathCG: 'img/death/death_03_lookback.jpg' },
-    node7x_funeral_explore: { bgImage: 'img/bg/ch07_mourning_shed.webp', sceneImage: 'img/bg/ch07_mourning_shed.webp' },
-    node7x_coffin_alive: { bgImage: 'img/bg/ch07_mourning_shed.webp', sceneImage: 'img/closeup/coffin_alive.webp' },
-    node7x_answer_dead: { bgImage: 'img/bg/ch07_mourning_shed.webp' },
-    node26: { bgImage: 'img/bg/ch01_village_gate_burning_paper.jpg' },
-    node_dead10: { bgImage: 'img/bg/ch01_village_gate_burning_paper.jpg' },
-    node26b: { bgImage: 'img/bg/ch01_village_gate_burning_paper.jpg' },
-    node8x_veil: { sceneImage: 'img/bg/ch05_shrine.jpg' },
-    node8x_mirror: { bgImage: 'img/bg/ch05_shrine.jpg' },
-    node8x_dead_mirror: { deathCG: 'img/death/death_mirror_shards.webp' },
-    node8x_mother: { bgImage: 'img/bg/ch05_shrine.jpg', sceneImage: 'img/closeup/mother_paperface.webp' },
-    node8x_mother_free: { bgImage: 'img/bg/ch05_shrine.jpg', sceneImage: 'img/closeup/hold_mother_hand.webp' },
-    node8x_dead_well: { deathCG: 'img/closeup/closeup_well_bottom.png' },
-    node9x_yinyang_road: { bgImage: 'img/bg/ch08_yinyang_road.webp' },
-    node9x_crossroads: { bgImage: 'img/bg/ch08_yinyang_road.webp' },
-    node_dead11: { deathCG: 'img/death/death_11_coffin.webp' },
-    node29b: { bgImage: 'img/bg/ch09_beam.webp' },
-    node10x_ritual_prep: { sceneImage: 'img/bg/ch10_ritual.jpg', bgImage: 'img/bg/ch10_ritual.jpg' },
-    node_endG: { endingCG: 'img/ending/ending_g_hidden.jpg' },
-    node_endG2: { endingCG: 'img/ending/ending_g_keeper.webp' }
+    node01: { bgImage: 'img/night/bg/ch01_bus.webp', sceneImage: 'img/night/bg/ch01_bus.webp', fx: 'flicker' },
+    node01_explore: { bgImage: 'img/night/bg/ch01_bus.webp', sceneImage: 'img/night/bg/ch01_bus.webp', fx: 'flicker' },
+    node_dead_wild: { bgImage: 'img/night/bg/ch01_bus.webp', deathCG: 'img/night/death/death_06_bus.webp', fx: 'flicker' },
+    node04: { bgImage: 'img/bg/ch01_village_gate_watch.webp', sceneImage: 'img/bg/ch01_village_gate_watch.webp' },
+    node_dead1: { bgImage: 'img/bg/ch01_village_gate_watch.webp', deathCG: 'img/night/death/death_01_lost_paper_people.webp' },
+    node05: { bgImage: 'img/night/bg/ch01_village_gate_burning_paper.webp', sceneImage: 'img/night/bg/ch01_dead_frogs.webp' },
+    node05b: { sceneImage: 'img/night/closeup/shoes_inward.webp' },
+    node06: { bgImage: 'img/night/bg/ch02_living_room.webp' },
+    node06_explore: { bgImage: 'img/night/bg/ch02_hall_explore_v2.webp', sceneImage: 'img/night/bg/ch02_hall_explore_v2.webp' },
+    node_dead3_v2: { deathCG: 'img/night/death/death_double.webp' },
+    node08: { bgImage: 'img/night/bg/ch02_living_room.webp' },
+    node08b: { sceneImage: 'img/night/closeup/door_red_eye_wide.webp' },
+    node08c: { bgImage: 'img/night/bg/ch02_cam_three.webp', camAlert: true },
+    node09: { bgImage: 'img/night/bg/ch02_living_room.webp' },
+    node09b: { bgImage: 'img/night/bg/ch02_latch.webp' },
+    node_dead2: { bgImage: 'img/night/bg/ch02_living_room.webp', deathCG: 'img/night/death/death_answer.webp' },
+    node10: { bgImage: 'img/night/bg/ch05_fog_hall.webp' },
+    node11: { bgImage: 'img/night/bg/ch03_kitchen.webp', sceneImage: 'img/night/bg/ch03_kitchen.webp' },
+    node12: { bgImage: 'img/night/bg/ch03_kitchen.webp' },
+    node_dead5: { bgImage: 'img/night/bg/ch08_well.webp', deathCG: 'img/night/death/death_02_well.webp' },
+    node_dead3: { bgImage: 'img/night/bg/ch02_living_room.webp', deathCG: 'img/night/death/death_11_coffin.webp' },
+    node13: { bgImage: 'img/night/bg/ch04_paper_circle.webp' },
+    node13b: { bgImage: 'img/night/char/it_shadow.webp', speakerName: '它' },
+    node14: { bgImage: 'img/night/bg/ch04_paper_circle.webp', sceneImage: 'img/night/bg/ch04_paper_circle.webp' },
+    node15: { bgImage: 'img/night/bg/ch04_paper_circle.webp', sceneImage: 'img/night/closeup/paper_eye_mole.webp' },
+    node_dead_shadow: { deathCG: 'img/night/death/death_09_possess.webp', bgImage: 'img/night/char/it_shadow.webp' },
+    node_dead4: { deathCG: 'img/night/death/death_04_sacrifice.webp' },
+    node17: { bgImage: 'img/night/bg/ch05_fog_hall.webp' },
+    node5x_wait: { bgImage: 'img/night/bg/ch05_fog_hall.webp' },
+    node5x_vigil: { bgImage: 'img/night/bg/ch02_hall_explore_v2.webp', sceneImage: 'img/night/bg/ch02_hall_explore_v2.webp' },
+    node5x_call: { bgImage: 'img/night/bg/ch02_latch.webp' },
+    node5x_dead_burn: { deathCG: 'img/night/death/death_08_burn.webp' },
+    node18: { bgImage: 'img/night/bg/ch05_coffin_open.webp' },
+    node19: { bgImage: 'img/night/bg/ch02_latch.webp' },
+    node20: { bgImage: 'img/night/bg/ch02_latch.webp' },
+    node21: { bgImage: 'img/night/bg/ch05_coffin_open.webp' },
+    node_dead6: { deathCG: 'img/night/death/death_03_lookback.webp' },
+    node_dead7: { deathCG: 'img/night/death/death_12_wedding.webp' },
+    node_dead8: { deathCG: 'img/night/death/death_13_photo.webp' },
+    node_endA: { endingCG: 'img/night/ending/ending_a_escape.webp' },
+    node15b: { bgImage: 'img/night/bg/ch06_stairs.webp' },
+    node22: { bgImage: 'img/night/bg/ch06_fork.webp' },
+    node_explore_cave: { sceneImage: 'img/night/bg/ch04_basement.webp', bgImage: 'img/night/bg/ch04_basement.webp' },
+    node_dead_cave: { deathCG: 'img/night/death/death_10_blood_curse.webp' },
+    node6x_driver: { bgImage: 'img/night/bg/ch02_cam_three.webp' },
+    node_after_cave: { bgImage: 'img/night/bg/ch04_basement.webp' },
+    node_puzzle_door: { bgImage: 'img/night/bg/ch04_basement.webp' },
+    node_puzzle_fail: { deathCG: 'img/night/death/death_05_suffocate.webp' },
+    node_puzzle_success: { bgImage: 'img/night/bg/ch06_archive.webp' },
+    node_genealogy: { bgImage: 'img/night/bg/ch06_archive.webp' },
+    node_after_genealogy: { bgImage: 'img/night/bg/ch06_archive.webp', sceneImage: 'img/night/closeup/veil_embroidery_wide.webp' },
+    node6x_letter: { bgImage: 'img/night/bg/ch06_archive.webp', speakerName: '绣禾' },
+    node_still: { bgImage: 'img/night/bg/ch06_archive.webp' },
+    node_dead_bride: { deathCG: 'img/night/death/node_dead_bride.webp' },
+    node23: { sceneImage: 'img/night/bg/ch06_bridal_room.webp', bgImage: 'img/night/bg/ch06_bridal_room.webp' },
+    node22b: { sceneImage: 'img/night/bg/under_bed.webp' },
+    node_endC: { endingCG: 'img/night/ending/ending_c_cycle.webp' },
+    node24: { bgImage: 'img/night/bg/ch06_village_street.webp' },
+    node7x_funeral_explore: { bgImage: 'img/night/bg/ch07_mourning_shed.webp', sceneImage: 'img/night/bg/ch07_mourning_shed.webp' },
+    node7x_coffin_alive: { bgImage: 'img/night/bg/ch07_funeral.webp', sceneImage: 'img/night/closeup/coffin_alive.webp' },
+    node7x_answer_dead: { bgImage: 'img/night/bg/ch07_mourning_shed.webp', deathCG: 'img/night/death/death_07_paper_replace.webp' },
+    node7x_sole: { bgImage: 'img/night/bg/ch06_village_street.webp', speakerName: '二伯' },
+    node25: { bgImage: 'img/night/bg/ch06_village_street.webp' },
+    node26: { bgImage: 'img/bg/ch08_village_gate_return.webp', speakerName: '另一个你' },
+    node_dead10: { bgImage: 'img/bg/ch08_village_gate_return.webp', deathCG: 'img/night/death/node_dead10.webp' },
+    node26b: { bgImage: 'img/bg/ch08_village_gate_return.webp' },
+    node8x_hall: { bgImage: 'img/night/bg/ch05_shrine.webp', speakerName: '娘' },
+    node8x_well_explore: { bgImage: 'img/night/bg/ch08_well.webp', sceneImage: 'img/night/bg/ch08_well.webp' },
+    node8x_dead_well: { deathCG: 'img/night/death/node8x_dead_well.webp' },
+    node8x_veil: { sceneImage: 'img/night/bg/ch05_shrine.webp', bgImage: 'img/night/bg/ch05_shrine.webp' },
+    node8x_mirror: { bgImage: 'img/night/char/mirror_player.webp' },
+    node8x_dead_mirror: { deathCG: 'img/night/death/death_mirror_shards.webp' },
+    node8x_mother: { bgImage: 'img/night/char/mother.webp', sceneImage: 'img/night/closeup/mother_paperface.webp', speakerName: '娘' },
+    node8x_phone: { bgImage: 'img/night/closeup/hold_mother_hand.webp', speakerName: '娘' },
+    node8x_mother_free: { bgImage: 'img/night/char/mother.webp', sceneImage: 'img/night/closeup/hold_mother_hand.webp', speakerName: '娘' },
+    node9x_yinyang_road: { bgImage: 'img/night/bg/ch08_yinyang_road.webp' },
+    node9x_join_procession: { bgImage: 'img/night/bg/ch08_yinyang_road.webp' },
+    node9x_grave_explore: { bgImage: 'img/night/bg/ch09_graveyard.webp', sceneImage: 'img/night/bg/ch09_graveyard.webp' },
+    node9x_crossroads: { bgImage: 'img/night/bg/ch09_crossroads.webp' },
+    node9x_bus_trap: { bgImage: 'img/night/bg/ch09_bus_trap.webp' },
+    node9x_dead_bus: { bgImage: 'img/night/bg/ch09_graveyard.webp', deathCG: 'img/night/death/node9x_dead_bus.webp' },
+    node_endB: { endingCG: 'img/night/ending/ending_b_replace.webp' },
+    node_endG: { endingCG: 'img/night/ending/ending_g_hidden.webp' },
+    node28: { bgImage: 'img/night/char/bride_paper.webp', speakerName: '纸新娘' },
+    node_dead11: { deathCG: 'img/night/death/node_dead11.webp' },
+    node9x_eyes: { bgImage: 'img/night/char/bride_paper.webp', speakerName: '纸新娘' },
+    node29: { bgImage: 'img/night/char/bride_paper.webp', speakerName: '纸新娘' },
+    node9x_stitch: { bgImage: 'img/night/char/bride_paper.webp', speakerName: '绣禾' },
+    node29b: { bgImage: 'img/night/char/grandpa_normal.webp', speakerName: '爷爷' },
+    node10x_ritual_prep: { bgImage: 'img/night/bg/ch10_ritual.webp', sceneImage: 'img/night/bg/ch10_ritual.webp' },
+    node10x_altar: { bgImage: 'img/night/bg/ch10_ritual.webp', preparedImage: 'img/night/bg/ch10_altar_ready.webp' },
+    node10x_recite: { bgImage: 'img/night/bg/ch10_ritual.webp', preparedImage: 'img/night/bg/ch10_altar_ready.webp' },
+    node10x_jade: { bgImage: 'img/night/bg/ch10_ritual.webp', preparedImage: 'img/night/bg/ch10_altar_ready.webp' },
+    node10x_bell: { bgImage: 'img/night/bg/ch10_ritual.webp', preparedImage: 'img/night/bg/ch10_altar_ready.webp' },
+    node10x_turn: { bgImage: 'img/night/bg/ch10_ritual.webp', preparedImage: 'img/night/bg/ch10_altar_ready.webp' },
+    node_endD: { endingCG: 'img/night/ending/ending_d_sacrifice.webp' },
+    node_endE: { endingCG: 'img/night/ending/ending_e_truth.webp' },
+    node_endG2: { endingCG: 'img/night/ending/ending_g_keeper.webp' },
+    node_endH: { endingCG: 'img/night/ending/ending_h_perfect.webp' },
+    ng_01: { bgImage: 'img/night/bg/ng_workshop.webp', sceneImage: 'img/night/bg/ng_workshop.webp' },
+    ng_01b: { bgImage: 'img/night/bg/ng_workshop.webp' },
+    ng_dead2: { bgImage: 'img/night/bg/ng_workshop.webp', deathCG: 'img/night/death/ng_dead2.webp' },
+    ng_02: { bgImage: 'img/night/bg/ng_hall.webp', sceneImage: 'img/night/bg/ng_hall.webp' },
+    ng_02_explore: { bgImage: 'img/night/bg/ng_hall.webp', sceneImage: 'img/night/bg/ng_hall.webp' },
+    ng_03: { bgImage: 'img/night/bg/ng_shrine.webp', sceneImage: 'img/night/bg/ng_shrine.webp' },
+    ng_dead1: { bgImage: 'img/night/bg/ng_shrine.webp', deathCG: 'img/night/death/ng_dead1.webp' },
+    ng_04: { bgImage: 'img/night/bg/ng_shrine.webp', speakerName: '纸新娘' },
+    ng_04b: { bgImage: 'img/night/bg/ng_shrine.webp', speakerName: '纸新娘' },
+    ng_05: { bgImage: 'img/night/closeup/ng_05.webp', sceneImage: 'img/night/closeup/ng_05.webp', speakerName: '绣禾' },
+    ng_06: { bgImage: 'img/night/bg/ng_coffin_inside.webp', sceneImage: 'img/night/bg/ng_coffin_inside.webp' },
+    ng_apprentice: { bgImage: 'img/night/bg/ng_workshop.webp', speakerName: '师父' },
+    ng_07: { bgImage: 'img/night/bg/ch02_living_room.webp', sceneImage: 'img/night/closeup/closeup_ritual_bone_charm.webp' },
+    ng_08: { bgImage: 'img/night/bg/ng_son.webp', sceneImage: 'img/night/bg/ng_son.webp' },
+    ng_last_shift: { bgImage: 'img/night/bg/ng_son.webp', speakerName: '爹' },
+    ng_08b: { bgImage: 'img/night/bg/ch09_beam.webp' },
+    ng_09: { bgImage: 'img/night/bg/ng_goodbye.webp', speakerName: '爷爷' },
+    ng_endZ: { endingCG: 'img/night/ending/ending_z_paper.webp' },
+    ng_endY: { endingCG: 'img/night/ending/ending_y_dawn.webp' },
 };
 // 热点坐标(百分比) 与特写图。旧数据同 id 热点的坐标/特写图会先被沿用, 这里覆盖或补齐
 // 2026-10-09 美术 v2: 换了场景图的探索节点(node11/14/23/7x/8x_veil/10x)按新图用网格重新对位
@@ -187,8 +231,8 @@ const HS_LAYOUT = {
     node01_explore: {
         // 坐标按 2026-10-09 新车厢图 ch01_bus.jpg(bus_g_102 后排视角, 1536x864) 用网格实测对位
         phone_message: [58, 84, 10, 10, 'img/closeup/closeup_phone_message.jpg'],
-        seat_carving: [24, 52, 18, 14, 'img/closeup/closeup_seat_carving.jpg'],
-        bus_window: [1, 22, 14, 38, 'img/closeup/closeup_bus_window_reflection.jpg'],
+        seat_carving: [24, 52, 18, 14, 'img/closeup/seat-warning.webp'],
+        bus_window: [1, 22, 14, 38, 'img/closeup/rain-glass.webp'],
         rearview_mirror: [46, 24, 10, 8, 'img/closeup/closeup_rearview_mirror.jpg'],
         driver_hands: [41, 41, 8, 10, 'img/closeup/closeup_driver_hands.jpg'],
         bus_bell: [70, 24, 6, 10]
@@ -272,13 +316,27 @@ const HS_LAYOUT = {
     }
 };
 const ITEM_IMAGES = {
-    yellow_paper: ['img/item/yellow_paper.webp'], damp_match: ['img/item/item_match.jpg'],
-    incense_ash: ['img/item/incense_ash.webp', 'img/closeup/closeup_altar_ash_red_string.jpg'],
-    genealogy: ['img/item/item_genealogy.jpg', 'img/closeup/closeup_genealogy_missing_page.png'],
-    map: ['img/item/item_genealogy.jpg'],
-    bone_amulet: ['img/item/bone_charm.webp', 'img/closeup/closeup_ritual_bone_charm.png'],
-    mini_coffin: ['img/item/mini_coffin.webp'],
-    old_photo: ['img/item/item_old_photo.jpg', 'img/closeup/portrait_bride_behind.webp']
+    note: ['img/night/item/item_note.webp', 'img/night/closeup/closeup_blood_note.webp'],
+    lamp_oil: ['img/night/item/lamp_oil.webp', 'img/night/closeup/drawer_lamp_oil.webp'],
+    red_string: ['img/night/item/item_red_string.webp', 'img/night/closeup/closeup_altar_ash_red_string.webp'],
+    yellow_paper: ['img/night/item/yellow_paper.webp'],
+    paper_talisman: ['img/night/item/item_peach_talisman.webp'],
+    name_tag: ['img/night/item/name_tag.webp', 'img/night/closeup/closeup_coffin_sealed_name_tag.webp'],
+    damp_match: ['img/night/item/damp_match.webp'],
+    match: ['img/night/item/item_match.webp'],
+    incense_ash: ['img/night/item/incense_ash.webp'],
+    map: ['img/night/item/map.webp'],
+    incense: ['img/night/item/item_incense.webp'],
+    bone_amulet: ['img/night/item/bone_charm.webp', 'img/night/closeup/closeup_ritual_bone_charm.webp'],
+    key: ['img/night/item/item_key.webp'],
+    genealogy: ['img/night/item/item_genealogy.webp', 'img/night/closeup/closeup_genealogy_missing_page.webp'],
+    mini_coffin: ['img/night/item/mini_coffin.webp'],
+    photo: ['img/night/item/item_photo.webp'],
+    old_photo: ['img/night/item/item_old_photo.webp', 'img/night/closeup/portrait_bride_behind.webp', 'img/night/closeup/portrait_bride_whole.webp'],
+    puppet: ['img/night/item/item_puppet.webp', 'img/night/item/item_puppet.webp'],
+    veil: ['img/night/item/item_veil.webp'],
+    blood_jade: ['img/night/item/item_blood_jade.webp'],
+    bell: ['img/night/item/item_bell.webp'],
 };
 
 // ---------------- 谜题玩法配置(按谜题 id; 答案/选项/提示从 md 读) ----------------
@@ -304,7 +362,7 @@ const PUZZLE_KIND = {
         unevenText: '三炷香还长短不齐。' },
     pz_bazi: { kind: 'choice', title: '对八字', maxFails: 2,
         firstFailText: '墨洇开一团，又退了回去。背后那阵凉，近了一寸。',
-        specialFail: { option: '丙子 丁酉 壬午 庚子', text: '那是你自己的八字。这家人，一直是这么干的。' } }
+        specialFail: { option: '丙子 丁酉 壬午 庚子', text: '这张也写着你的名字。翻到背面，底下还压着好几个姓。' } }
 };
 
 // ---------------- 转换 ----------------
@@ -325,24 +383,22 @@ for (const id of order) {
     if (time && time !== '—') out.time = time;   // “—”: 不写 time, 状态栏沿用上一个节点
     out.text = paraText(n.textParas);
     if (!out.text) errors.push(`节点 ${id} 正文为空`);
-    // 画面: 旧数据 → PRESENT 覆盖
-    for (const k of ['bgImage', 'sceneImage', 'sceneTitle', 'sceneId', 'vibration', 'signal', 'battery', 'deathCG', 'endingCG', 'fearScore']) if (old[k] !== undefined) out[k] = old[k];
+    // 旧表保留场景标识和手机状态。
+    for (const k of ['sceneTitle', 'sceneId', 'vibration', 'signal', 'battery', 'fearScore']) if (old[k] !== undefined) out[k] = old[k];
     Object.assign(out, PRESENT[id] || {});
-    // 非探索节点的 sceneImage 会在正文前先全屏显示: 旧数据里是探索场景图的不能沿用
-    if (!n.hotspots.length && old.exploreScene && !(PRESENT[id] && PRESENT[id].sceneImage)) delete out.sceneImage;
-    if (CHARACTERS[id]) Object.assign(out, CHARACTERS[id]); else out.hideCharacter = true;
+    out.hideCharacter = true;
     const sf = flagObj(n.f['设旗标']); if (sf) out.setFlags = sf;
     const gi = one(n.f['获得道具'], `节点 ${id} 获得道具`); if (gi) out.item = gi;
     const ci = one(n.f['消耗道具'], `节点 ${id} 消耗道具`); if (ci) out.consumeItem = ci;
     if (t === 'death') { out.isDeath = true; out.deathName = n.f['死亡名']; out.deathDesc = n.f['死亡说明']; }
     if (t === 'ending') { out.isEnding = true; out.endingCode = n.f['结局代号']; out.endingName = n.f['结局名']; }
-    if (n.conds.length) out.condTexts = n.conds.map(c => ({ flag: c.expr.replace('!', ''), not: c.expr.startsWith('!'), text: paraText(c.paras) }));
+    if (n.conds.length) out.condTexts = n.conds.map(c => ({ flag: c.expr.replace('!', ''), not: c.expr.startsWith('!'), at: c.at, text: paraText(c.paras) }));
     // 探索场景(含带热点的谜题节点)
     if (n.hotspots.length) {
         out.exploreScene = true;
         out.sceneId = out.sceneId || id;
         out.sceneTitle = n.f['场景'] || out.sceneTitle || '';
-        out.sceneImage = out.sceneImage || out.bgImage || OLD.NODES[id]?.bgImage || '';
+        out.sceneImage = out.sceneImage || out.bgImage || '';
         if (n.f['回到']) { out.returnNode = n.f['回到']; out.closeText = old.closeText || '退出场景'; }
         else out.sceneNoClose = true;         // 谜题场景: 只能靠热点离开
         if (n.f['场景提示']) out.sceneHint = n.f['场景提示'];
@@ -373,7 +429,9 @@ for (const id of order) {
                 o.closeupTitle = h.f['特写标题'] || h.label;
                 o.closeupText = cu;
                 const img = (lay && lay[4]) || CLOSEUP_OVERRIDE[id + '#' + h.id] || (prev && prev.closeupImage);
-                if (img) o.closeupImage = img;
+                const detail = 'img/night/closeup/' + h.id + '.webp';
+                if (fs.existsSync(path.join(FE, detail))) o.closeupImage = detail;
+                else if (img) o.closeupImage = img.replace(/^img\/(bg|item|closeup|char)\/(?!seat-warning|rain-glass)/, 'img/night/$1/').replace(/\.(png|jpg)$/, '.webp');
             }
             if (PUZZLE_KIND.pz_wipe_eyes.counter === h.id && id === puzzles.pz_wipe_eyes?.node) o.stepPuzzle = 'pz_wipe_eyes';
             return o;
@@ -386,13 +444,14 @@ for (const id of order) {
     if (n.choices.length) {
         out.choices = n.choices.map(c => {
             const o = { text: c.text, next: c.target };
+            if (c.f.hideFlag) o.hideFlag = c.f.hideFlag;
             if (c.f['requireItem']) o.requireItem = c.f['requireItem'];
             if (c.f['requireFlag']) o.requireFlag = c.f['requireFlag'];
             if (c.f['requireFlags']) o.requireFlags = list(c.f['requireFlags']);
             if (c.f['否则']) o.elseNext = c.f['否则'];
             const s = flagObj(c.f['setFlags']); if (s) o.setFlags = s;
             const g = one(c.f['获得道具'], `节点 ${id} 选项 ${c.text} 获得道具`); if (g) o.item = g;
-            for (const k of Object.keys(c.f)) if (!['requireItem', 'requireFlag', 'requireFlags', '否则', 'setFlags', '获得道具'].includes(k)) errors.push(`节点 ${id} 选项未知字段 ${k}`);
+            for (const k of Object.keys(c.f)) if (!['requireItem', 'requireFlag', 'requireFlags', 'hideFlag', '否则', 'setFlags', '获得道具'].includes(k)) errors.push(`节点 ${id} 选项未知字段 ${k}`);
             return o;
         });
     }
@@ -441,11 +500,14 @@ const HINT_SYSTEM = {
 // ---------------- 道具 ----------------
 const ITEMS = {};
 for (const it of Object.values(items)) {
-    const old = OLD.ITEMS[it.id] || {};
-    const o = { name: it.f['名称'], desc: it.f['描述'] };
-    const img = ITEM_IMAGES[it.id] || [];
-    o.image = img[0] || old.image || 'img/item/item_note.jpg';
-    const insp = img[1] || old.inspectImage; if (insp) o.inspectImage = insp;
+    const [image, inspectImage, restoredImage] = ITEM_IMAGES[it.id] || [];
+    const o = { name: it.f['名称'], desc: it.f['描述'], image };
+    if (inspectImage) o.inspectImage = inspectImage;
+    if (restoredImage) o.restoredImage = restoredImage;
+    for (const rel of [image, inspectImage, restoredImage].filter(Boolean)) {
+        if (!fs.existsSync(path.join(FE, rel))) errors.push('道具 ' + it.id + ' 图片不存在 ' + rel);
+    }
+    if (!image) errors.push('道具缺图 ' + it.id);
     for (const c of arr(it.f['组合'])) {
         const [main, ...opts] = c.split('|').map(s => s.trim());
         const [other, result] = main.split('->').map(s => s.trim());
@@ -486,7 +548,7 @@ for (const [id, n] of Object.entries(NODES)) {
         if (h.closeupImage && !fs.existsSync(path.join(FE, h.closeupImage))) errors.push(`${id}#${h.id} 图片不存在 ${h.closeupImage}`);
     });
     for (const k of ['item', 'consumeItem']) if (n[k] && !ITEMS[n[k]]) errors.push(`${id} ${k} ${n[k]} 未定义`);
-    for (const k of ['bgImage', 'sceneImage', 'deathCG', 'endingCG', 'character']) if (n[k] && !fs.existsSync(path.join(FE, n[k]))) errors.push(`${id} ${k} 图片不存在 ${n[k]}`);
+    for (const k of ['bgImage', 'sceneImage', 'deathCG', 'endingCG', 'preparedImage']) if (n[k] && !fs.existsSync(path.join(FE, n[k]))) errors.push(`${id} ${k} 图片不存在 ${n[k]}`);
 }
 for (const p of Object.values(PUZZLES)) for (const k of ['successNext', 'failNext']) if (p[k] && !exists(p[k])) errors.push(`谜题 ${k} ${p[k]} 不存在`);
 for (const k of Object.keys(MESSAGES)) if (!exists(k)) errors.push(`短信 ${k} 节点不存在`);

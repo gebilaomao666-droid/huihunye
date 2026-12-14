@@ -2,9 +2,8 @@
 
 本目录所有音效/环境/配乐均由下列**真实录音**加工而成（裁切、变调、EQ、卷积混响、叠混、响度归一）。没有任何一条是纯振荡器合成。
 
-授权范围只用了 **CC0 / Public Domain / CC BY**（3.0 或 4.0）。CC BY 素材在游戏内“制作人员/致谢”页须按下方“必须署名”一节列出；CC0 与公有领域素材无署名义务，这里照样记录来源以便追溯。未使用 BBC Sound Effects（仅非商用）、freesound（需登录）及任何 NC/SA 素材。
+下列素材包含 CC0、公有领域及 CC BY 3.0 或 4.0 作品。CC BY 作品的作者、来源和许可也可在游戏设置的“音乐与音效致谢”中查看。已有三首配乐的授权范围见第三节。
 
-> 例外：`music/bgm_*` 三首是游戏原有配乐（2026-06 由作者选定放入 `vue-frontend/audio/`），仓库里没有记录来源和授权，**上线前请作者补充确认**。本目录只是只读复制并重编码，没有改动原文件。
 
 
 ## 一、必须署名（CC BY）
@@ -107,11 +106,15 @@
 | Striking a bell 15cm large.ogg | stephan | Public Domain | https://commons.wikimedia.org/wiki/File:Striking_a_bell_15cm_large.ogg | sfx_qing, sfx_tinnitus, ui_reveal |
 | Writing with feltpen.ogg | stephan | Public Domain | https://commons.wikimedia.org/wiki/File:Writing_with_feltpen.ogg | sfx_brush_write, ui_save |
 
-## 三、待确认
+## 三、游戏原有配乐
 
-- `bgm_ambient_loop.mp3`：未记录（需作者确认来源与授权）；授权：未记录（需作者确认）；用在 bgm_ambient_loop
-- `bgm_suona_climax.mp3`：未记录（需作者确认来源与授权）；授权：未记录（需作者确认）；用在 bgm_suona_climax
-- `bgm_ending_relief.mp3`：未记录（需作者确认来源与授权）；授权：未记录（需作者确认）；用在 bgm_ending_relief
+项目方已于 2026 年 12 月 14 日确认，以下三首配乐的曲子和录音均可随《回魂夜》在公开网页上发布、播放。此项确认仅适用于本游戏。
+
+| 文件 | 场景 |
+|---|---|
+| `bgm_ambient_loop.mp3` | 末班车与守灵 |
+| `bgm_suona_climax.mp3` | 冥婚与回魂仪式 |
+| `bgm_ending_relief.mp3` | 结局曲《Breath of the Valley》 |
 
 ## 四、授权原文链接
 

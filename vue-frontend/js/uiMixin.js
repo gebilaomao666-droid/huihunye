@@ -1,6 +1,6 @@
 // 菜单 / 背包面板 / 道具操作 子系统 (从 app.js 抽出的方法 mixin)。
 // 相关状态仍在主组件 data(); Vue 合并后 this 指向同一实例。
-import { gameRuntime } from './rpg/runtimeInstance.js?v=20261012-end';
+import { gameRuntime } from './rpg/runtimeInstance.js?v=20261214-story3';
 
 export const uiMixin = {
     methods: {
@@ -107,6 +107,12 @@ export const uiMixin = {
             this.resetRun({ keepSnapshot: false });
         },
         // 道具长按(≥450ms)展示介绍特写; 抑制随后的点击选中
+        inventoryItem(key) {
+            const item = gameRuntime.getItem(key);
+            if (!item?.restoredImage || !this.flags.bride_face_seen) return item;
+            return { ...item, image: item.restoredImage, inspectImage: item.restoredImage,
+                desc: '碎片严丝合缝。爷爷身后那个姑娘眉毛淡，嘴唇薄，左眼角一颗小痣。' };
+        },
         startItemPress(itemKey, ev) {
             this._longPressed = false;
             // 记录起点, 手指移动超过 10px(滑动道具栏)就取消长按
@@ -118,7 +124,7 @@ export const uiMixin = {
             this._itemPressTimer = setTimeout(() => {
                 this._itemPressTimer = null;
                 this._longPressed = true;
-                const item = gameRuntime.getItem(itemKey);
+                const item = this.inventoryItem(itemKey);
                 if (item) {
                     this.showCloseup(
                         item.inspectImage || item.image || '',
@@ -153,7 +159,7 @@ export const uiMixin = {
                 this.selectedItem = null;
                 return;
             }
-            const item = gameRuntime.getItem(itemKey) || { name: '未知物品', desc: '无法识别此物品。' };
+            const item = this.inventoryItem(itemKey) || { name: '未知物品', desc: '无法识别此物品。' };
             this.selectedItem = { ...item, key: itemKey };
             if (this.sceneExploreVisible) {
                 this.inventoryVisible = false;
@@ -172,31 +178,27 @@ export const uiMixin = {
             return Boolean(this.selectedItem && gameRuntime.findRecipe(this.selectedItem.key));
         },
         combineSelectedItem() {
-            if (!this.selectedItem) return;
-            const result = gameRuntime.combineItem(this.inventory, this.selectedItem.key);
-            this.showToast(result.message);
-            if (!result.success) return;
-            this.inventory = result.inventory;
-            if (result.flags && Object.keys(result.flags).length) this.flags = { ...this.flags, ...result.flags };
-            this.selectedItem = null;
-            if (this.persistRun) this.persistRun({ submit: true });
+            if (this.selectedItem) this.craftInExplore(this.selectedItem.key);
         },
-        // 探索界面内就地合成(顶部"合成"按钮调用), 合成后刷新热点, 免去退出开背包
         craftInExplore(baseKey) {
             const result = gameRuntime.combineItem(this.inventory, baseKey);
-            this.showToast(result.message);
+            if (!result.flags?.bride_face_seen) this.showToast(result.message);
             if (!result.success) return;
             this.inventory = result.inventory;
             if (result.flags && Object.keys(result.flags).length) this.flags = { ...this.flags, ...result.flags };
             this.selectedItem = null;
+            if (result.flags?.bride_face_seen) {
+                this.inventoryVisible = false;
+                this.showCloseup(this.inventoryItem('old_photo').inspectImage, result.message, null, '拼好的遗照', '');
+            }
             if (this.refreshExploreHotspots) this.refreshExploreHotspots();
             if (this.persistRun) this.persistRun({ submit: true });
         },
         getItemName(itemKey) {
-            return gameRuntime.getItem(itemKey)?.name || '未知物品';
+            return this.inventoryItem(itemKey)?.name || '未知物品';
         },
         getItemImage(itemKey) {
-            const item = gameRuntime.getItem(itemKey);
+            const item = this.inventoryItem(itemKey);
             return item ? item.image : null;
         },
     }

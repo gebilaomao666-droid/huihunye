@@ -120,6 +120,11 @@ function analyze(NODES, ITEMS, PUZZLES) {
     changed = false;
     for (const id of Object.keys(flagsAt)) {
       const n = NODES[id]; if (!n) continue;
+      // 到达「真名」或「回魂」才开放二周目。新局不继承一周目的道具和选择。
+      if (['E', 'H'].includes(n.endingCode) && NODES.ng_01 && !flagsAt.ng_01) {
+        ensure('ng_01');
+        changed = true;
+      }
       const af = new Set(flagsAt[id]); const ai = new Set(itemsAt[id]); expand(n, af, ai);
       for (const e of liveEdges(n, af, ai)) {
         const isNew = !flagsAt[e.t]; ensure(e.t);
@@ -168,6 +173,10 @@ function analyze(NODES, ITEMS, PUZZLES) {
   };
   for (const id of Object.keys(NODES)) {
     const n = NODES[id];
+    for (const c of [...(n.condTexts || []), ...(n.choices || [])]) {
+      const f = c.hideFlag || c.flag;
+      if (f && !flagSetters.has(f)) noSetterFlag.push(id + ' 条件 ' + f + ' 无来源');
+    }
     for (const e of allEdges(n)) {
       if (!NODES[e.t]) deadLinks.push(`${id} --(${e.k})--> ${e.t}`);
       for (const f of [e.rf, ...(e.rfs || [])].filter(Boolean)) if (!flagSetters.has(f)) noSetterFlag.push(`${id} (${e.k}) 需 flag '${f}' 无来源`);

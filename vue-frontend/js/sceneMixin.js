@@ -2,13 +2,15 @@
 // 相关状态仍在主组件 data(); Vue 合并后 this 指向同一实例。
 // 谜题全部数据驱动: PUZZLES[pzId].kind 决定用哪种面板(timing/code/road/drag/choice), item/steps 两类只靠热点完成。
 import { getVisibleHotspots, resolveHotspot } from './rpg/sceneEngine.js?v=20261012-end';
-import { gameRuntime } from './rpg/runtimeInstance.js?v=20261012-end';
-import { PUZZLES, HINTS, HINT_SYSTEM } from './nodes.js?v=20261012-end';
+import { gameRuntime } from './rpg/runtimeInstance.js?v=20261214-story3';
+import { PUZZLES, HINTS, HINT_SYSTEM } from './nodes.js?v=20261214-story3';
 import { playScream, playWhisper, playKnock, playTone } from './audio.js?v=20261012-end';
+import { busPane } from './busPane.js?v=20261214-story3';
 
 const PANEL_KINDS = ['timing', 'code', 'road', 'drag', 'choice'];
 
 export const sceneMixin = {
+    directives: { busPane },
     computed: {
         // 当前可以“烧黄纸问”的谜题: 面板里的那个 > 场景里第一个没解开的 > 节点级谜题
         hintPuzzleId() {
@@ -40,6 +42,13 @@ export const sceneMixin = {
         },
         puzzleConfig() {
             return this.puzzleId ? PUZZLES[this.puzzleId] : null;
+        },
+        busWindowImage() {
+            return this.currentNode?.hotspots?.find((spot) => spot.id === 'bus_window')?.closeupImage;
+        },
+        busGateImage() {
+            const node = this.getNodeData(this.puzzleConfig?.successNext);
+            return node?.sceneImage || node?.bgImage || '';
         }
     },
     methods: {
@@ -157,7 +166,7 @@ export const sceneMixin = {
                 return;
             }
             const text = [hs.closeupText, pz.stepText[n - 1]].filter(Boolean).join('\n\n');
-            this.showCloseup('', text, null, hs.closeupTitle || hs.label, '');
+            this.showCloseup(hs.closeupImage || '', text, null, hs.closeupTitle || hs.label, '');
             if (this.persistRun) this.persistRun();
         },
         // 探索热点感官反馈: 死亡→尖叫+重震; 禁忌窥视→耳语+中震; 发现→轻音+轻震
@@ -219,7 +228,8 @@ export const sceneMixin = {
                 this._puzzleLater(() => {
                     if (!this.puzzleVisible || this.puzzleId !== id || this.puzzlePhase !== 'tree') return;
                     this.puzzlePhase = 'gone';
-                    this._puzzleFail(true);
+                    // 倒影结束时已错过按铃时机，留一瞬给窗外经过的真树。
+                    this._puzzleLater(() => this._puzzleFail(true), 700);
                 }, pz.windowMs);
             }, lead);
         },
@@ -355,6 +365,7 @@ export const sceneMixin = {
         },
         // 关闭 ≠ 失败: 只收起面板。来自探索热点的回到探索场景; 节点级谜题点对话框可重新打开
         closePuzzle() {
+            if (this.puzzlePhase === 'gone') return;
             const fromScene = !!(this.puzzleCtx && this.puzzleCtx.hotspot);
             this._stopPuzzleTimers();
             this.puzzleVisible = false;

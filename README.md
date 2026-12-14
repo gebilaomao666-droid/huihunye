@@ -2,9 +2,11 @@
 
 一款中式民俗恐怖文字冒险游戏。七月十五，你坐末班车回纸人村给爷爷守灵，一夜之间要弄清这个家三代人欠下的是什么债。
 
-- 十章剧情，八种结局，二十一种死法，每种死法都能留一句遗言给下一个守灵的人
+[打开游戏](https://gebilaomao666-droid.github.io/huihunye/)
+
+- 十章主线与二周目《第一个新郎》，十个结局场景、二十三种死法。两个结局共用图鉴里的 G 位。
 - 场景探索、十道谜题，卡关可以烧黄裱纸问三级提示，不扣任何数值
-- 电脑、手机竖屏、手机横屏都能玩，离线可玩
+- 支持电脑、手机竖屏和横屏。连接不上统计服务时仍能继续游玩和本地存档。
 
 ## 目录
 
@@ -13,7 +15,7 @@
 ├── vue-frontend/        前端，纯静态，无需构建
 │   ├── index.html       入口
 │   ├── css/hhy.css      全站样式
-│   ├── js/              游戏逻辑（Vue 3，CDN 引入）
+│   ├── js/              游戏逻辑（Vue 3 随前端发布）
 │   │   ├── app.js       主程序：对白、分页、存档、成就
 │   │   ├── nodes.js     剧情数据（由 docs/剧情定稿 生成，不要手改）
 │   │   ├── audio.js     音效与环境声
@@ -69,18 +71,24 @@ mvn spring-boot:run
 
 建表语句在 `sql/schema.sql`，数据库连接写在 `application.properties`（已忽略，不入库，参考 `.env.example`）。
 
-## 部署
+## 试玩站发布
+
+公开试玩站由 GitHub Pages 托管。推送到 `main` 后，`.github/workflows/pages.yml` 自动发布 `vue-frontend/`。前端引用的背景、特写和道具图片放在 `vue-frontend/img/night/`。统计和进度同步服务独立部署。
+
+在项目根目录运行以下检查。剧情修改后先运行第一条重新生成游戏数据。
 
 ```bash
-python scripts/deploy_frontend.py
+node vue-frontend/tools/build_nodes.mjs
+node scripts/validate_nodes.mjs
+node scripts/test_story.mjs
+node scripts/simulate_playthroughs.mjs
+node scripts/test_storage.mjs
 ```
-
-脚本只上传 `vue-frontend/` 下的运行文件，以下划线开头的目录、`tools/`、测试截图都不会上传。
 
 ## 素材授权
 
-- 字体：龙藏体、马善政、志莽行，均为 SIL Open Font License
-- 音频：见 `audio_v2/CREDITS.md`，CC0 与 CC BY 素材已逐条注明来源
+- 字体：Noto Serif SC、龙藏体、马善政、志莽行，均为 SIL Open Font License
+- 音频：来源、许可与游戏原有配乐的使用范围见 [音乐与音效致谢](vue-frontend/audio/v2/CREDITS.md)
 - 美术：本作原创，源文件体积较大未入库
 
 ## 许可

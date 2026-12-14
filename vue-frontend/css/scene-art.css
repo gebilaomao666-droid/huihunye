@@ -1,0 +1,282 @@
+/* 布景用实际插图定位。不同章节会回到同一处，灯火也要落在同一盏灯上。 */
+:is(#rpg-2d-stage, #scene-image)[data-art] {
+    --art-ratio: 1.778;
+    --art-crop: .5;
+    --art-top: 0px;
+    --art-frame: 100dvh;
+    --art-width: max(100vw, var(--art-frame) * var(--art-ratio));
+    --art-height: max(var(--art-frame), 100vw / var(--art-ratio));
+    --art-left: calc((100vw - var(--art-width)) * var(--art-crop));
+    --art-offset: calc((var(--art-frame) - var(--art-height)) / 2);
+    --art-position: calc(var(--art-crop) * 100%) 50%;
+    --art-sky: #10191c;
+    --art-light: 241 176 91;
+    --art-strength: .19;
+    --art-light-x: calc(var(--art-left) + var(--art-width) * var(--lamp-x, .5));
+    --art-light-y: calc(var(--art-offset) + var(--art-height) * var(--lamp-y, .55));
+    background: linear-gradient(180deg, var(--art-sky), #080708 72%, #080607);
+}
+
+/* 正文和过场共用同一块画幅。玻璃、灯光等图层不遮挡点击。 */
+#rpg-2d-stage[data-art] .stage-backdrop,
+#scene-image[data-art] .scene-overlay:not(.full-frame) .scene-img,
+#scene-image[data-art] .scene-overlay:not(.full-frame) .scene-vignette {
+    top: var(--art-top);
+    bottom: auto;
+    height: var(--art-frame);
+    background-position: var(--art-position);
+    object-position: var(--art-position);
+    filter: none;
+    transform: none;
+    -webkit-mask-image: var(--art-mask, none);
+    mask-image: var(--art-mask, none);
+}
+
+#rpg-2d-stage[data-art] .stage-backdrop {
+    /* 消除原背景内置的黑色渐变，暗部由前景单独控制。 */
+    background-blend-mode: screen, normal;
+    transition: opacity .38s ease;
+}
+#rpg-2d-stage[data-art].transitioning .stage-backdrop { opacity: .12; }
+#rpg-2d-stage[data-art] :is(.stage-light, .stage-paper, #scanlines) { display: none; }
+#rpg-2d-stage[data-art] .stage-mid,
+#scene-image[data-art] .scene-overlay:not(.full-frame) .scene-vignette {
+    opacity: 1;
+    background: linear-gradient(162deg, var(--art-wash, #14353820), transparent 56%),
+                radial-gradient(ellipse at 50% 43%, transparent 44%, #06030350 100%);
+}
+#rpg-2d-stage[data-art] .stage-foreground {
+    opacity: 1;
+    height: 45dvh;
+    background: linear-gradient(0deg, #050304dc, #0704065e 47%, transparent);
+}
+#rpg-2d-stage[data-art] #vignette { background: linear-gradient(#05040589, transparent 22%); }
+#rpg-2d-stage[data-art]::after {
+    background: radial-gradient(ellipse, transparent 48%, #26090a85);
+    opacity: var(--ghost-opacity);
+}
+#scene-image[data-art] .scene-hint {
+    z-index: 3;
+    color: #f5e2bf;
+    font-family: var(--kai);
+    text-shadow: 0 1px 5px #000, 0 1px 12px #000;
+}
+
+/* 发光范围按原图高度量取，竖屏裁切时不会漂移。 */
+#rpg-2d-stage[data-art*="/bg/"]:not([data-art*="dead_frogs"], [data-art*="under_bed"]) .stage-backdrop::before,
+#scene-image[data-art*="/bg/"]:not([data-art*="dead_frogs"], [data-art*="under_bed"]) .scene-overlay:not(.full-frame) .scene-vignette::before {
+    content: "";
+    position: absolute;
+    left: var(--art-light-x);
+    top: var(--art-light-y);
+    width: calc(var(--art-height) * var(--light-size, .36));
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgb(var(--art-light) / .92), rgb(var(--art-light) / .35) 28%, transparent 70%);
+    opacity: var(--art-strength);
+    animation: art-flame var(--light-time, 4.8s) ease-in-out infinite;
+    pointer-events: none;
+}
+@keyframes art-flame {
+    0%, 33%, 66%, 100% { opacity: var(--art-strength); }
+    18%, 71% { opacity: calc(var(--art-strength) * .52); }
+    45%, 88% { opacity: calc(var(--art-strength) * .77); }
+}
+
+/* 车厢顶灯和挡风玻璃，窗上的水线沿着玻璃滑落。 */
+[data-art*="ch01_bus"]:is(#rpg-2d-stage, #scene-image) {
+    --lamp-x: 0.51; --lamp-y: 0.06;
+    --art-sky: #111a1c;
+    --art-light: 224 234 207;
+    --art-strength: .24;
+    --art-wash: #173a4a29;
+}
+.fx-flicker #scene-image[data-art*="ch01_bus"] .scene-overlay::after { display: none; }
+.fx-flicker #rpg-2d-stage[data-art*="ch01_bus"] .stage-backdrop::after,
+.fx-flicker #scene-image[data-art*="ch01_bus"] .scene-overlay::before {
+    animation-name: art-bus-light;
+    animation-duration: 11s;
+}
+@keyframes art-bus-light {
+    0%, 30%, 32%, 34%, 88%, 91%, 100% { opacity: 0; }
+    31%, 90% { opacity: .17; }
+    33% { opacity: .34; }
+}
+#rpg-2d-stage[data-art*="ch01_bus"] .stage-mid::before,
+#scene-image[data-art*="ch01_bus"] .scene-vignette::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--art-offset) + var(--art-height) * .27);
+    left: calc(var(--art-left) + var(--art-width) * .36);
+    width: calc(var(--art-width) * .275);
+    height: calc(var(--art-height) * .15);
+    background:
+        radial-gradient(ellipse 1px 9px at 8% 35%, #c9d9db6b, transparent),
+        radial-gradient(ellipse 1px 6px at 54% 10%, #91bab9a6, transparent),
+        radial-gradient(ellipse 1px 3px at 70% 73%, #c7d3be92, transparent);
+    background-size: 84px 61px;
+    opacity: .5;
+    -webkit-mask-image: radial-gradient(ellipse, #000 28%, transparent 71%);
+    mask-image: radial-gradient(ellipse, #000 28%, transparent 71%);
+    animation: art-bus-rain 3.1s linear infinite;
+}
+@keyframes art-bus-rain {
+    0% { opacity: 0; }
+    30%, 70% { opacity: .55; }
+    100% { opacity: 0; transform: translateY(2.2dvh); }
+}
+
+/* 槐树下的火光和向上飘的纸灰。 */
+:is(#rpg-2d-stage, #scene-image)[data-art*="village_gate"] {
+    --art-sky: #171311;
+    --art-wash: #2d17140f;
+    --lamp-x: .36; --lamp-y: .76;
+    --art-strength: .39; --art-light: 255 124 36;
+    --light-size: .52; --light-time: 1.8s;
+}
+#rpg-2d-stage[data-art*="ch01_village_gate"] .stage-backdrop::after,
+#scene-image[data-art*="ch01_village_gate"] .scene-vignette::after {
+    content: "";
+    position: absolute;
+    top: var(--art-light-y);
+    left: var(--art-light-x);
+    width: 2px; height: 3px;
+    color: #ffb55f;
+    background: currentColor;
+    box-shadow: -14px -20px 1px, 24px -35px 0 #ff6a31, 6px -43px 2px,
+        13px -15px 1px #e9642a, -32px -63px 0 #ad775d, 42px -86px 1px,
+        25px -98px 1px #ff9a38, -4px -123px 1px #ae5728;
+    animation: art-sparks 4.6s ease-out infinite;
+    pointer-events: none;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="ch08_village_gate"] {
+    --art-sky: #111920;
+    --art-wash: #2037461c;
+    --lamp-x: .548; --lamp-y: .37;
+    --art-strength: .24; --art-light: 232 51 26;
+    --light-size: .35; --light-time: 5.8s;
+}
+@keyframes art-sparks {
+    0% { opacity: 0; transform: translate(0, 15px); }
+    12% { opacity: .86; }
+    49% { opacity: .53; transform: translate(-12px, -8dvh) rotate(-11deg); }
+    100% { opacity: 0; transform: translate(26px, -20dvh) rotate(16deg); }
+}
+
+/* 堂屋的长明灯、厨房煤油灯、围灵时棺底的孤烛。 */
+:is(#rpg-2d-stage, #scene-image)[data-art*="living_room"] {
+    --lamp-x: 0.576; --lamp-y: 0.37; --art-light: 190 231 165; --art-strength: .23;
+    --light-size: .28; --art-wash: #0e263321;
+}
+:is(#rpg-2d-stage, #scene-image):is([data-art*="hall_explore"], [data-art*="ng_hall"]) {
+    --art-ratio: .72; --lamp-x: 0.63; --lamp-y: 0.33; --art-light: 185 217 141;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="kitchen"] {
+    --lamp-x: 0.46; --lamp-y: 0.49; --light-time: 2.6s; --art-wash: #4715071c;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="paper_circle"] {
+    --lamp-x: 0.495; --lamp-y: 0.83; --art-strength: .31; --art-wash: #20141926;
+    --art-sky: #171313; --light-time: 2.8s;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="basement"] {
+    --lamp-x: 0.37; --lamp-y: 0.44;
+    --art-light: 231 102 37; --art-wash: #10353d27;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="fog_hall"] {
+    --lamp-x: 0.728; --lamp-y: 0.2; --art-wash: #4c211020;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="bridal_room"] {
+    --lamp-x: 0.3; --lamp-y: 0.59; --art-light: 254 96 37; --art-wash: #5e0b1026;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="shrine"] {
+    --lamp-x: 0.458; --lamp-y: 0.56; --art-light: 242 93 38; --art-wash: #5d0f1220;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="village_street"] {
+    --lamp-x: 0.51; --lamp-y: 0.45; --art-wash: #34312820;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="mourning_shed"] {
+    --lamp-x: 0.407; --lamp-y: 0.535; --art-wash: #3d2a2518;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="well"] {
+    --lamp-x: 0.865; --lamp-y: 0.3; --art-light: 146 193 216; --art-wash: #0b344d2b;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="yinyang_road"] {
+    --lamp-x: 0.5; --lamp-y: 0.1; --art-light: 218 38 22; --art-wash: #370e1121;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="graveyard"] {
+    --lamp-x: 0.75; --lamp-y: 0.112; --art-light: 205 52 46; --art-wash: #190e241e;
+}
+:is(#rpg-2d-stage, #scene-image)[data-art*="beam"] {
+    --lamp-x: 0.39; --lamp-y: 0.95; --art-wash: #311d1433;
+}
+:is(#rpg-2d-stage, #scene-image):is([data-art*="ritual"], [data-art*="altar_ready"]) {
+    --lamp-x: 0.81; --lamp-y: 0.49; --art-wash: #16253221;
+}
+
+/* 雾带只出现在有雾气的画面，静态渐变层仅做位移。 */
+:is(#rpg-2d-stage, #scene-image):is([data-art*="fog_hall"], [data-art*="well"], [data-art*="yinyang_road"], [data-art*="graveyard"], [data-art*="ch08_village_gate"]) :is(.stage-backdrop, .scene-vignette)::after {
+    content: "";
+    position: absolute;
+    inset: 30% -12% auto;
+    height: 45%;
+    background: radial-gradient(ellipse 44% 23% at 24% 55%, #b3c8cd1f, transparent),
+                radial-gradient(ellipse 47% 30% at 75% 48%, #adc9ce17, transparent);
+    animation: art-fog 16s ease-in-out infinite alternate;
+}
+@keyframes art-fog { from { transform: translateX(-8%); } to { transform: translateX(9%); } }
+
+/* 过场看完整树冠，继续后把人和火堆让到对白上方。 */
+@media (orientation: landscape) {
+    #rpg-2d-stage[data-art*="ch01_village_gate"] {
+        --art-top: -19dvh;
+        --art-mask: linear-gradient(#000 80%, transparent);
+    }
+}
+
+/* 手机把横向关键画面留在对白上方，边缘自然融入暗部。 */
+@media (orientation: portrait) {
+    :is(#rpg-2d-stage, #scene-image)[data-art] {
+        --art-frame: min(155vw, 83dvh);
+        --art-mask: linear-gradient(transparent, #000 12%, #000 81%, transparent);
+        --art-top: calc(43dvh - var(--art-frame) / 2);
+    }
+    :is(#rpg-2d-stage, #scene-image)[data-art*="village_gate"] {
+        --art-frame: min(116vw, 82dvh);
+        --art-crop: .267;
+    }
+    :is(#rpg-2d-stage, #scene-image)[data-art*="ch01_bus"] {
+        --art-crop: .43;
+        --art-mask: linear-gradient(#000 78%, transparent);
+        --art-top: 0px;
+        --art-frame: min(177vw, 92dvh);
+    }
+    :is(#rpg-2d-stage, #scene-image):is([data-art*="paper_circle"],[data-art*="village_street"],[data-art*="mourning_shed"],[data-art*="ch08_well"],[data-art*="ch05_shrine"]) {
+        --art-frame: min(76vw, 66dvh);
+    }
+    :is(#rpg-2d-stage, #scene-image):is([data-art*="/char/"], [data-art*="/closeup/"], [data-art*="ng_goodbye"], [data-art*="ng_son"]) {
+        --art-frame: min(86vw, 70dvh);
+    }
+    :is(#rpg-2d-stage, #scene-image)[data-art*="graveyard"] { --art-crop: .674; }
+    :is(#rpg-2d-stage, #scene-image)[data-art*="fog_hall"] { --art-crop: .34; }
+    :is(#rpg-2d-stage, #scene-image)[data-art*="bridal_room"] { --art-crop: .35; }
+    :is(#rpg-2d-stage, #scene-image)[data-art*="under_bed"] {
+        --art-ratio: .667; --art-frame: 100dvh; --art-top: 0px;
+    }
+    #rpg-2d-stage[data-art]:not([data-art*="ch01_bus"], [data-art*="under_bed"]) {
+        --art-top: max(0px, 33dvh - var(--art-frame) / 2);
+    }
+    #scene-image[data-art*="ch01_bus"] .scene-overlay::before { inset: 0 0 auto; height: var(--art-frame); }
+}
+
+:is(#rpg-2d-stage, #scene-image).stage-paused *::before,
+:is(#rpg-2d-stage, #scene-image).stage-paused *::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+    :is(#rpg-2d-stage, #scene-image)[data-art],
+    :is(#rpg-2d-stage, #scene-image)[data-art]::after,
+    :is(#rpg-2d-stage, #scene-image)[data-art] *,
+    :is(#rpg-2d-stage, #scene-image)[data-art] *::before,
+    :is(#rpg-2d-stage, #scene-image)[data-art] *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}

@@ -6,25 +6,33 @@
     <title>回魂夜 · 纸人招魂</title>
     <!-- 性能: 无构建时浏览器要逐层解析 import 才知道子模块, 这里一次性预声明全部模块, 避免三层瀑布
          (href 必须与 import 语句里的 ?v= 完全一致, 改版本号时一起改) -->
-    <link rel="modulepreload" href="js/app.js?v=20261012-end">
+    <link rel="modulepreload" href="js/app.js?v=20261214-story3">
     <link rel="modulepreload" href="js/api.js?v=20261012-end">
     <link rel="modulepreload" href="js/audio.js?v=20261012-end">
-    <link rel="modulepreload" href="js/nodes.js?v=20261012-end">
+    <link rel="modulepreload" href="js/nodes.js?v=20261214-story3">
     <link rel="modulepreload" href="js/i18n.js?v=20261012-end">
     <link rel="modulepreload" href="js/storage.js?v=20261012-end">
-    <link rel="modulepreload" href="js/sceneMixin.js?v=20261012-end">
-    <link rel="modulepreload" href="js/uiMixin.js?v=20261012-end">
-    <link rel="modulepreload" href="js/smsMixin.js?v=20261012-end">
-    <link rel="modulepreload" href="js/persistenceMixin.js?v=20261012-end">
-    <link rel="modulepreload" href="js/rpg/runtimeInstance.js?v=20261012-end">
-    <link rel="modulepreload" href="js/rpg/runtime.js?v=20261012-end">
+    <link rel="modulepreload" href="js/sceneMixin.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/uiMixin.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/smsMixin.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/persistenceMixin.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/busPane.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/explorationArt.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/soulMixin.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/extMixin.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/rpg/runtimeInstance.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/rpg/runtime.js?v=20261214-story3">
     <link rel="modulepreload" href="js/rpg/sceneEngine.js?v=20261012-end">
-    <link rel="modulepreload" href="js/rpg/assets.js?v=20261012-end">
-    <!-- 首屏实物素材先发起下载(标题字/名牌/令牌/字体), 不等 CSS 解析 -->
-    <link rel="preload" href="img/ui2/title.webp" as="image">
-    <link rel="preload" href="fonts/ui3/msz.woff2" as="font" type="font/woff2" crossorigin>
-    <!-- 全站界面: 暗红漆木 + 旧铜金 + 米黄楷书(规范见 css/hhy.css 文件头) -->
-    <link rel="stylesheet" href="css/hhy.css?v=20261012-end">
+    <link rel="modulepreload" href="js/rpg/assets.js?v=20261214-story3">
+    <!-- 只预取当前方向的封面和标题、正文字体 -->
+    <link rel="preload" href="img/ui2/courtyard-night.webp" as="image" media="(orientation: landscape)">
+    <link rel="preload" href="img/ui2/courtyard-portrait.webp" as="image" media="(orientation: portrait)">
+    <link rel="preload" href="fonts/night/title.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/night/serif.woff2?v=20261214-story3" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="css/hhy.css?v=20261214-story3">
+    <link rel="stylesheet" href="css/bus-window.css?v=20261214-story3">
+    <link rel="stylesheet" href="css/scene-art.css?v=20261214-story3">
+    <link rel="stylesheet" href="css/exploration-art.css?v=20261214-story3">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="img/icon-192.png">
     <link rel="apple-touch-icon" href="img/icon-192.png">
@@ -81,6 +89,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
         <div id="ghost-bg" :style="{ opacity: ghostOpacity }"></div>
 
         <rpg-2d-stage
+            :data-art="bgImageUrl"
             :screen="screen"
             :rpg-mode="rpgMode"
             :bg-image-url="bgImageUrl"
@@ -119,7 +128,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 
         <!-- 提示条 / 成就提示: 一块暗漆名牌 -->
         <transition name="toast">
-            <div id="rpg-toast" class="strip" v-if="achievementToast" :class="{ ach: isAchToast }" role="status">
+            <div id="rpg-toast" class="strip" v-if="achievementToast" :class="{ ach: isAchToast, investigating: sceneExploreVisible && !closeupVisible && !puzzleVisible }" role="status">
                 <img v-if="isAchToast" class="toast-seal" src="img/ui2/seal_zhong.webp" alt="">
                 <span class="toast-txt">{{ achievementToast }}</span>
             </div>
@@ -127,11 +136,14 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 
         <!-- ===== 章节标题 ===== -->
         <transition name="chapter-fade">
-            <div id="chapter-title" v-if="chapterTitleVisible">{{ chapterTitle }}</div>
+            <div id="chapter-title" v-if="chapterTitleVisible">
+                <small v-if="chapterTitle.includes('：')">{{ chapterTitle.split('：')[0] }}</small>
+                {{ chapterTitle.split('：').pop() }}
+            </div>
         </transition>
 
         <!-- ===== 场景图片展示 ===== -->
-        <div id="scene-image" v-if="sceneImageVisible" @click="closeSceneImage">
+        <div id="scene-image" v-if="sceneImageVisible" :data-art="sceneImageUrl" :class="{ 'stage-paused': pageHidden }" @click="closeSceneImage">
             <div class="scene-overlay" :class="{ 'full-frame': /^https?:/.test(sceneImageUrl || '') }">
                 <img :src="sceneImageUrl" class="scene-img" alt="">
                 <div class="scene-vignette"></div>
@@ -200,7 +212,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
         <!-- ===== RPG HUD: 左上 场景名+目标(暗漆名牌), 右上 三枚令牌 ===== -->
         <div id="rpg-hud" v-if="screen === 'game' && rpgMode && showRpgHud && currentNode && !stageIntroActive && !sceneImageVisible && !sceneExploreVisible && !currentNode.isDeath && !currentNode.isFinal && !currentNode.isEnding">
             <div id="rpg-objective" class="hud-where">
-                <div class="objective-eyebrow hud-scene">{{ currentSceneName }}</div>
+                <div class="objective-eyebrow hud-scene"><span>{{ currentSceneName }}</span><time v-if="currentNode.time">{{ currentNode.time }}</time></div>
                 <div class="objective-text strip"><span>{{ currentObjective }}</span></div>
             </div>
             <nav class="hud-tools medals" aria-label="随身">
@@ -229,8 +241,11 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                     <div class="ash-layer"></div>
                     <div class="ash-fall"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 </div>
-                <div class="home-wrap">
-                    <h1 class="title"><img src="img/ui2/title.webp" alt="回魂夜 · 纸人招魂" width="1280" height="622"></h1>
+                <div class="home-wrap" :class="{ 'has-progress': resumeInfo || saveSlots.some(s => s) || ngPlusUnlocked }">
+                    <h1 class="title" aria-label="回魂夜 · 纸人招魂">
+                        <span class="title-script" aria-hidden="true"><i>回</i><i>魂</i><i>夜</i><b>七月<br>十五</b></span>
+                        <span class="title-sub" aria-hidden="true">纸人招魂</span>
+                    </h1>
                     <div class="altar">
                         <label class="name-strip obj">
                             <span class="txt">
@@ -240,25 +255,25 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                         </label>
                         <nav class="medals home-medals" aria-label="开始菜单">
                             <button type="button" class="medal primary start-btn" style="--r:-2deg" @click="onStartPrimary" :disabled="starting" :class="{ dim: !playerName.trim() }">
-                                <span class="m obj tkt-a" style="--lit:1"><b class="g">入</b></span><span class="medal-lbl">{{ resumeInfo ? '重新入宅' : '入宅守灵' }}</span>
+                                <span class="m obj tkt-a"><b class="g">入</b></span><span class="medal-lbl">{{ resumeInfo ? '重新入宅' : '入宅守灵' }}</span>
                             </button>
                             <button v-if="resumeInfo" type="button" class="medal continue-btn" style="--r:1.5deg;--y:6px" @click="continueRun" :disabled="starting">
-                                <span class="m obj tk-a" style="--lit:.92"><b class="g">续</b></span><span class="medal-lbl">继续上次</span>
+                                <span class="m obj tk-a"><b class="g">续</b></span><span class="medal-lbl">继续上次</span>
                             </button>
                             <button v-if="saveSlots.some(s => s)" type="button" class="medal load-btn" style="--r:-1deg;--y:3px" @click="toggleSaveMenuRpg">
-                                <span class="m obj tk-b" style="--lit:.86"><b class="g">档</b></span><span class="medal-lbl">读取存档</span>
+                                <span class="m obj tk-b"><b class="g">档</b></span><span class="medal-lbl">读取存档</span>
                             </button>
                             <button v-if="ngPlusUnlocked" type="button" class="medal ng-btn" style="--r:-1.5deg;--y:4px" @click="startNewGamePlus" :disabled="starting" title="二周目：一九五八年，第一个新郎">
-                                <span class="m obj tkt-b" style="--lit:.95"><b class="g">再</b></span><span class="medal-lbl">再守一夜</span>
+                                <span class="m obj tkt-b"><b class="g">再</b></span><span class="medal-lbl">再守一夜</span>
                             </button>
                             <button type="button" class="medal book-btn" style="--r:1deg;--y:5px" @click="toggleEndingBook">
-                                <span class="m obj tk-d" style="--lit:.84"><b class="g">册</b></span><span class="medal-lbl">收集册</span>
+                                <span class="m obj tk-d"><b class="g">册</b></span><span class="medal-lbl">收集册</span>
                             </button>
                             <button type="button" class="medal settings-btn" style="--r:2deg;--y:8px" @click="toggleSettings">
-                                <span class="m obj tk-c" style="--lit:.8"><b class="g">设</b></span><span class="medal-lbl">设置</span>
+                                <span class="m obj tk-c"><b class="g">设</b></span><span class="medal-lbl">设置</span>
                             </button>
                             <button v-if="installHintVisible" type="button" class="medal install-btn" style="--r:-2deg;--y:4px" @click="installApp" title="添加到桌面，像 App 一样全屏玩">
-                                <span class="m obj tk-a" style="--lit:.9"><b class="g">装</b></span><span class="medal-lbl">添加到桌面</span>
+                                <span class="m obj tk-a"><b class="g">装</b></span><span class="medal-lbl">添加到桌面</span>
                             </button>
                         </nav>
                         <p class="home-note" v-if="resumeInfo">上回守到：{{ resumeInfo.chapter }}</p>
@@ -335,7 +350,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                 <!-- ================= 结局页(样稿 ?s=ending): 黄纸+志莽行朱砂结局名+「终」印, 靠左斜放 ================= -->
                 <div v-if="!isTyping && currentNode && (currentNode.isFinal || currentNode.isEnding)" id="ending-screen" class="fin fin-ending">
                     <div class="scene" aria-hidden="true">
-                        <div class="scene-img end-img" :style="{ backgroundImage: 'url(' + (currentNode.endingCG || bgImageUrl || 'img/ui2/bg_title.webp') + ')' }"></div>
+                        <div class="scene-img end-img" :style="{ backgroundImage: 'url(' + (currentNode.endingCG || bgImageUrl || 'img/ui2/courtyard-night.webp') + ')' }"></div>
                         <div class="scene-shade fin-shade"></div>
                         <div class="scene-glow"></div>
                         <div class="ash-layer"></div>
@@ -488,7 +503,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                                 <button type="button" class="soul-code strip" @click="copySoulCode" title="点击复制">{{ soulCodeText }}</button>
                                 <span class="soul-tip">换手机时输入它，结局、死法、成就都跟着走</span>
                                 <div class="soul-restore">
-                                    <input type="text" v-model="soulInput" maxlength="9" placeholder="输入别处的招魂码" class="soul-input" autocomplete="off" spellcheck="false" @keydown.enter="restoreSoul">
+                                    <input type="text" v-model="soulInput" maxlength="9" placeholder="输入招魂码" class="soul-input" autocomplete="off" spellcheck="false" @keydown.enter="restoreSoul">
                                     <button type="button" class="medal sm soul-btn" :disabled="soulBusy" @click="restoreSoul"><span class="m obj tk-b"><b class="g">招</b></span><span class="medal-lbl">找回</span></button>
                                 </div>
                                 <span class="soul-msg" v-if="soulMsg">{{ soulMsg }}</span>
@@ -498,6 +513,26 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                             <span class="setting-label">震动</span>
                             <button type="button" class="medal sm toggle-switch" :class="{ on: vibrationEnabled }" role="switch" :aria-checked="vibrationEnabled ? 'true' : 'false'" @click="vibrationEnabled = !vibrationEnabled; saveSettings()"><span class="m obj tk-a"><b class="g">{{ vibrationEnabled ? '开' : '关' }}</b></span></button>
                         </div>
+                        <details class="credits">
+                            <summary>音乐与音效致谢</summary>
+                            <p>感谢以下创作者。素材为适应游戏场景做过剪辑、混音和响度调整。点击作品名可查看原始来源。</p>
+                            <ul>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/File:Erhu_or_Cease_to_be_(Antti_Luode).mp3">Erhu or Cease to be (Antti Luode).mp3</a> · Antti Luode · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://opengameart.org/content/wind-loop">Wind Loop</a> · AntumDeluge · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://opengameart.org/content/jc-sounds-nature-ambient-pack-vol-1">JC Sounds - Nature Ambient Pack Vol 1</a> · JC Sounds · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://opengameart.org/content/crying-female-low-tone-voice-over-vocal-sound-for-character">Crying female low tone Voice Over | Vocal sound for character</a> · JeanMyna_VA · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/File:Cattails_(ISRC_USUAN1100743).mp3">Cattails (ISRC USUAN1100743).mp3</a> · Kevin MacLeod · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/File:Darkness_Speaks_(ISRC_USUAN1100364).mp3">Darkness Speaks (ISRC USUAN1100364).mp3</a> · Kevin MacLeod · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/File:Long_Note_Three_(ISRC_USUAN1100424).mp3">Long Note Three (ISRC USUAN1100424).mp3</a> · Kevin MacLeod · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/File:Ossuary_6_-_Air_(ISRC_USUAN1500048).mp3">Ossuary 6 - Air (ISRC USUAN1500048).mp3</a> · Kevin MacLeod · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://opengameart.org/content/horror-sound-effects-library">Horror Sound Effects Library</a> · Little Robot Sound Factory · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://archive.org/details/aporee_17272_20111">Beitou, Taipei - Funeral (radio aporee)</a> · Wu, Tsan-Cheng 吳燦政 · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://archive.org/details/aporee_17873_20777">大甲火化場 Dajia, Taichung - Crematory, Taoist chanting (radio aporee)</a> · Wu, Tsan-Cheng 吳燦政 · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://opengameart.org/content/25-spooky-sound-effects">25 spooky sound effects</a> · bart · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://opengameart.org/content/super-foley-pack">Super Foley Pack</a> · dklon · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                                    <li><a target="_blank" rel="noopener noreferrer" href="https://opengameart.org/content/creaky-light-wooden-door">Creaky light wooden door</a> · fractilegames · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+                            </ul>
+                        </details>
                     </div>
                     <nav class="panel-foot medals">
                         <button type="button" class="medal sm settings-close" @click="toggleSettings"><span class="m obj tk-c"><b class="g">好</b></span><span class="medal-lbl">关闭</span></button>
@@ -539,11 +574,11 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
             <div class="cam-overlay">
                 <div class="cam-header">
                     <span class="cam-rec">● REC</span>
-                    <span class="cam-date">1997/09/22 23:46:18</span>
+                    <span class="cam-date">2008/09/22 23:46:18</span>
                     <span class="cam-id">CAM 3</span>
                 </div>
                 <div class="cam-body">
-                    <img :src="'img/death/death_09_possess.jpg'" class="cam-img" alt="">
+                    <img :src="currentNode.bgImage" class="cam-img" alt="">
                     <div class="cam-scanlines"></div>
                     <div class="cam-static"></div>
                     <div class="cam-glitch"></div>
@@ -554,7 +589,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 
         <!-- ===== 死亡CG层 ===== -->
         <transition name="cg-fade">
-            <div id="death-cg" v-if="deathCGVisible">
+            <div id="death-cg" :style="{ '--still': 'url(' + deathCGUrl + ')' }" v-if="deathCGVisible">
                 <img :src="deathCGUrl" class="cg-img" alt="">
                 <div class="cg-vignette"></div>
                 <div class="cg-overlay">
@@ -566,7 +601,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 
         <!-- ===== 结局CG层 ===== -->
         <transition name="cg-fade">
-            <div id="ending-cg" v-if="endingCGVisible" @click="closeEndingCG">
+            <div id="ending-cg" :style="{ '--still': 'url(' + endingCGUrl + ')' }" v-if="endingCGVisible" @click="closeEndingCG">
                 <img :src="endingCGUrl" class="cg-img" alt="">
                 <div class="cg-vignette"></div>
             </div>
@@ -574,7 +609,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 
         <!-- ===== Jumpscare 层 ===== -->
         <div id="jumpscare" v-if="jumpscareVisible">
-            <img :src="'img/death/death_12_wedding.jpg'" id="js-img" alt="">
+            <img :src="'img/night/death/death_12_wedding.webp'" id="js-img" alt="">
         </div>
 
         <!-- ===== 场景探索: 漆木框里的场景图 + 右侧(竖屏下方)调查栏 ===== -->
@@ -582,24 +617,36 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
             <div class="explore-container" @click.self="closeSceneExplore">
                 <header class="explore-head">
                     <div class="explore-names">
-                        <div class="explore-kicker">{{ currentSceneName }}</div>
-                        <h2 class="explore-title">{{ exploreTitle }}</h2>
+                        <div class="explore-kicker">{{ (currentNode.chapter || '').split('：')[0] }} · {{ currentNode.time }}</div>
+                        <h2 class="explore-title">{{ exploreTitle || currentSceneName }}</h2>
                     </div>
-                    <div class="explore-progress">{{ exploreProgressText }}</div>
+                    <div class="explore-progress" aria-live="polite">{{ exploreProgressText }}</div>
                 </header>
-                <div class="explore-stage">
-                    <div class="explore-scene" :style="{ backgroundImage: 'url(' + exploreImage + ')' }">
-                        <div v-for="(hs, idx) in exploreHotspots" :key="idx"
-                             class="hotspot"
-                             :class="{ 'requires-item': hs.requireItem, 'ready-use': selectedItem && selectedItem.key === hs.requireItem, 'lbl-up': hs.y + hs.h > 82 }"
-                             :style="{ left: hs.x + '%', top: hs.y + '%', width: hs.w + '%', height: hs.h + '%' }"
-                             role="button" tabindex="0"
-                             :aria-label="hs.label || hs.itemName || hs.id"
-                             :data-hotspot-id="hs.id || hs._id"
-                             @click.stop="onHotspotClick(hs)" @keydown.enter.stop="onHotspotClick(hs)">
-                            <span class="hotspot-pin"></span>
-                            <span class="hotspot-label">{{ hs.label || hs.itemName || '可疑处' }}</span>
+                <div class="explore-stage" :class="{ 'is-wide': panoramaRatio > 1 }" :style="{ '--scene-ratio': panoramaRatio }">
+                    <div class="explore-frame">
+                        <div class="explore-viewport" ref="panorama" @scroll.passive="measurePanorama"
+                             @keydown.left.prevent="panScene(-1)" @keydown.right.prevent="panScene(1)">
+                            <div class="explore-scene">
+                                <img :key="exploreImage" class="explore-photo" :src="exploreImage" alt=""
+                                     draggable="false" @load="framePanorama">
+                                <button type="button" v-for="hs in exploreHotspots" :key="hs._id"
+                                        class="hotspot" :style="locateHotspot(hs)"
+                                        :class="{ 'requires-item': hs.requireItem, 'ready-use': selectedItem && selectedItem.key === hs.requireItem }"
+                                        :aria-label="hs.label || hs.itemName || hs.id"
+                                        :data-hotspot-id="hs._id"
+                                        @click.stop="onHotspotClick(hs)" @keydown.enter.stop @keydown.space.stop>
+                                    <span class="hotspot-pin"></span>
+                                    <span class="hotspot-label">{{ hs.label || hs.itemName || '可疑处' }}</span>
+                                </button>
+                            </div>
                         </div>
+                        <nav v-if="panoramaRange > 1" class="explore-pan" aria-label="移动视野" @keydown.enter.stop @keydown.space.stop>
+                            <button type="button" :disabled="panoramaLeft <= 1" @click="panScene(-1)">‹ 左看</button>
+                            <div class="explore-track" aria-hidden="true">
+                                <span :style="{ left: (panoramaLeft / panoramaWidth * 100) + '%', width: (100 - panoramaRange / panoramaWidth * 100) + '%' }"></span>
+                            </div>
+                            <button type="button" :disabled="panoramaLeft >= panoramaRange - 1" @click="panScene(1)">右看 ›</button>
+                        </nav>
                     </div>
                 </div>
                 <aside class="explore-side">
@@ -641,16 +688,19 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 
                         <!-- 时机点击: 盯车窗反光, 槐树出现时按铃 -->
                         <template v-if="puzzleConfig.kind === 'timing'">
-                            <div class="pz-reflection" :data-phase="puzzlePhase">
-                                <div class="pz-window" :style="{ backgroundImage: 'url(' + (puzzleConfig.image || 'img/closeup/pz_bus_window.jpg?v=1010c') + ')' }"></div>
-                                <div class="pz-window-txt">
-                                    <small>车窗反光</small>
-                                    <span v-if="puzzlePhase === 'tree'" class="tree">{{ puzzleConfig.treeText }}</span>
-                                    <span v-else>{{ puzzleConfig.idleText }}</span>
-                                </div>
+                            <div class="pz-reflection" :data-phase="puzzlePhase" aria-hidden="true">
+                                <img class="bus-road" :src="busWindowImage" alt="">
+                                <img class="bus-interior" :src="currentNode.sceneImage" alt="">
+                                <img v-if="busGateImage" class="bus-gate" :src="busGateImage" alt="">
+                                <canvas v-bus-pane class="bus-rain" width="900" height="480"></canvas>
                             </div>
                             <nav class="medals pz-actions">
-                                <button type="button" class="medal primary pz-press" @click="pressTiming"><span class="m obj tkt-a"><b class="g">铃</b></span><span class="medal-lbl">{{ puzzleConfig.pressText }}</span></button>
+                                <div class="bus-caption" role="status" aria-live="polite">
+                                    <span v-if="puzzlePhase === 'gone'">槐树从车窗外掠过去了。</span>
+                                    <span v-else-if="puzzlePhase === 'tree'" class="tree">{{ puzzleConfig.treeText }}</span>
+                                    <span v-else>{{ puzzleMsg || puzzleConfig.idleText }}</span>
+                                </div>
+                                <button type="button" class="medal primary pz-press" :disabled="puzzlePhase === 'gone'" @keydown.enter.stop @keydown.space.stop @click="pressTiming"><span class="m obj tkt-a"><b class="g">铃</b></span><span class="medal-lbl">{{ puzzleConfig.pressText }}</span></button>
                             </nav>
                         </template>
 
@@ -703,7 +753,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                         </template>
                     </div>
                     <div class="pz-aside">
-                        <div class="pz-msg" v-if="puzzleMsg">{{ puzzleMsg }}</div>
+                        <div class="pz-msg" v-if="puzzleMsg && puzzleConfig.kind !== 'timing'">{{ puzzleMsg }}</div>
                         <div class="hint-paper" id="puzzle-hint-paper" v-if="hintPuzzleId" :class="{ phone: hintIsPhone }">
                             <button type="button" class="hint-burn-btn strip" @click.stop="burnHint"><img class="hint-seal" src="img/ui2/seal_fen.webp" alt=""><span>{{ hintButtonText }}</span></button>
                             <div v-for="(h, i) in shownHints" :key="i" class="hint-line"><b>{{ h.label }}：</b>{{ h.text }}</div>
@@ -711,7 +761,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                     </div>
                 </div>
                 <nav class="panel-foot medals">
-                    <button type="button" class="medal sm puzzle-close" @click="closePuzzle"><span class="m obj tk-c"><b class="g">收</b></span><span class="medal-lbl">{{ t('close') }}</span></button>
+                    <button type="button" class="medal sm puzzle-close" :disabled="puzzlePhase === 'gone'" @click="closePuzzle"><span class="m obj tk-c"><b class="g">收</b></span><span class="medal-lbl">{{ t('close') }}</span></button>
                 </nav>
             </div>
         </div>
@@ -721,9 +771,15 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
             <div class="board panel closeup-container" :class="{ 'is-paper': closeupIsPaper, 'has-img': !!closeupImage }">
                 <h2 class="panel-title closeup-title">{{ closeupTitle }}</h2>
                 <div class="panel-body closeup-body">
-                    <div class="closeup-pic" v-if="closeupImage"><img :src="closeupImage" class="closeup-img" alt="" @error="closeupImage = ''"></div>
+                    <button type="button" class="closeup-pic" v-if="closeupImage" :aria-label="'放大查看' + closeupTitle"
+                            @click="$refs.detailView.showModal()" @keydown.enter.stop @keydown.space.stop>
+                        <img :src="closeupImage" class="closeup-img" :alt="closeupTitle" @error="closeupImage = ''">
+                        <svg class="zoom-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M7 10h6M10 7v6"/>
+                        </svg>
+                    </button>
                     <div class="closeup-words">
-                        <div class="closeup-text">{{ closeupText }}</div>
+                        <div class="closeup-text"><p v-for="(line, i) in splitParagraphs(closeupText)" :key="i">{{ line }}</p></div>
                     </div>
                 </div>
                 <div class="closeup-hint" v-if="closeupHint">{{ closeupHint }}</div>
@@ -731,6 +787,12 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                     <button type="button" class="medal sm closeup-btn" @click="closeCloseup"><span class="m obj tk-c"><b class="g">{{ closeupNextNode ? '行' : '收' }}</b></span><span class="medal-lbl">{{ closeupNextNode ? '继续' : t('close') }}</span></button>
                 </nav>
             </div>
+            <dialog class="detail-view" ref="detailView" v-if="closeupImage" :aria-label="closeupTitle" @keydown.stop @click="$refs.detailView.close()">
+                <button type="button" aria-label="返回物件特写">
+                    <img :src="closeupImage" :alt="closeupTitle" :class="{ carving: closeupImage.includes('seat-warning') }">
+                    <span>轻触返回</span>
+                </button>
+            </dialog>
         </div>
 
         <!-- ===== 收集册: 结局 / 死法 / 墓志铭 ===== -->
@@ -826,13 +888,11 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 
         <!-- ===== 加载层 ===== -->
         <div id="loading" v-if="loading">
-            <div class="loading-text">{{ loadingText || '正在连接老宅…' }}<span v-if="loadingPct >= 0"> {{ loadingPct }}%</span></div>
-            <div class="loading-bar" v-if="loadingPct >= 0"><i :style="{ width: loadingPct + '%' }"></i></div>
-            <div class="loading-sub" v-if="loadingItem">{{ loadingItem }}</div>
+            <div class="loading-text" role="status">{{ loadingText || '回魂夜' }}</div>
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=20261012-end"></script>
+    <script type="module" src="js/app.js?v=20261214-story3"></script>
     <script>
         // 极简 Service Worker: 不缓存任何资源(避免旧界面被缓存), 只为让浏览器允许「添加到桌面」
         if ('serviceWorker' in navigator) {

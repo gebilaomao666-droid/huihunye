@@ -98,7 +98,7 @@ export const smsMixin = {
                 if (isCreepy) {
                     const evilTimes = ['04:44', '03:33', '23:59', '00:00'];
                     this.gameTime = evilTimes[Math.floor(Math.random() * evilTimes.length)];
-                    this.smsDate = '1997年9月22日 星期一';
+                    this.smsDate = '2008年9月22日 星期一';
                 } else {
                     this.smsDate = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
                 }

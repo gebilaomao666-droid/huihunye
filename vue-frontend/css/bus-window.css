@@ -1,0 +1,146 @@
+/* 末班车。车外的路、玻璃里的车厢与村口、水珠、窗框按景深叠放。 */
+.puzzle-container.pz-timing {
+    --pw: 708px;
+    font-family: var(--kai);
+}
+.pz-timing .puzzle-hint {
+    line-height: 1.7;
+    white-space: normal;
+}
+.pz-timing .pz-reflection {
+    position: relative;
+    overflow: hidden;
+    flex: none;
+    height: clamp(150px, min(60vw, 32dvh), 310px);
+    background: linear-gradient(#03080b, #0a191f 54%, #040608 80%);
+    isolation: isolate;
+    pointer-events: none;
+}
+.pz-reflection > img, .pz-reflection > canvas {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+    max-width: none;
+}
+.pz-reflection > .bus-road {
+    object-position: 50% 61%;
+    animation: bus-road-pass 11s linear both;
+}
+.bus-interior {
+    transform: scaleX(-1);
+    mix-blend-mode: screen;
+    opacity: .23;
+}
+.pz-reflection[data-phase="tree"] :is(.bus-road, .bus-interior) { opacity: .25; }
+.bus-gate {
+    opacity: 0;
+    object-position: 32% 43%;
+    transform: scaleX(-1);
+    mix-blend-mode: screen;
+}
+.pz-reflection[data-phase="tree"] .bus-gate {
+    opacity: 1;
+    transition: opacity .18s;
+    animation: bus-tree-drift 3s linear both;
+}
+.pz-reflection[data-phase="gone"] .bus-gate {
+    opacity: 1;
+    mix-blend-mode: normal;
+    transform: none;
+    animation: bus-tree-pass .7s ease-in both;
+}
+.pz-reflection > .bus-rain {
+    height: 113%;
+    width: 103%;
+    animation: bus-rain-slide 11s linear both;
+}
+.pz-reflection::before, .pz-reflection::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+.pz-reflection::before {
+    background: var(--u-glass) center / 100% 100% no-repeat;
+    mix-blend-mode: screen;
+    opacity: .15;
+}
+.pz-reflection::after {
+    background:
+        radial-gradient(ellipse 72% 76% at 52% 44%, transparent 42%, #06090ba3 88%, #060709e8),
+        linear-gradient(167deg, transparent 18%, #efdeab14 19%, #e1dbc81a 21%, transparent 23%);
+    box-shadow: inset 0 4px 8px #040505, inset 0 -6px 7px #060706;
+}
+
+/* 铃旁预留早按反馈的空间，变换文字时保持按钮位置。 */
+.pz-timing .pz-actions {
+    --mw: clamp(52px, 8dvh, 74px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+    padding-inline: 3%;
+}
+.bus-caption {
+    display: flex;
+    align-items: center;
+    min-height: 4.95em;
+    line-height: 1.65;
+    text-wrap: pretty;
+}
+.bus-caption .tree { color: #ffe1a3; }
+.pz-timing .pz-press .m { --lit: 1.25; }
+.pz-timing .pz-press:focus-visible { outline: 1px solid var(--gold-hi); }
+.pz-timing .pz-aside { overflow-y: auto; max-height: 23dvh; }
+.pz-timing .pz-play, .pz-timing .pz-aside { flex: none; }
+/* 草稿多时，新翻到的那条紧跟按钮，旧草稿仍可往下翻看。 */
+.pz-timing .hint-line:not(:last-child) { order: 1; }
+.pz-timing .hint-line { padding: 10px 14px; line-height: 1.55; }
+
+@keyframes bus-road-pass { from { transform: scale(1.02); } to { transform: scale(1.23) translateX(-2%); } }
+@keyframes bus-rain-slide { from { transform: translate(-1.5%, -11%); } to { transform: translate(0, 0); } }
+@keyframes bus-tree-drift { from { transform: scale(-1.06, 1.06) translateX(2%); } to { transform: scale(-1.06, 1.06) translateX(-2%); } }
+@keyframes bus-tree-pass { from { transform: translateX(-12%) scale(1.4); } to { transform: translateX(100%) scale(1.5); } }
+
+@media (max-width: 460px) {
+    .pz-timing .pz-actions { padding-inline: 0; gap: 9px; }
+    .bus-caption { min-height: 6.6em; }
+    .pz-timing .pz-reflection { height: min(60vw, 30dvh); }
+}
+@media (max-height: 680px) {
+    .pz-timing .pz-body, .pz-timing .pz-play { gap: 6px; }
+    .pz-timing .pz-reflection { height: 26dvh; }
+    .pz-timing .pz-body:has(.hint-line) .puzzle-hint { display: none; }
+    .pz-timing .pz-aside { max-height: 26dvh; }
+    .pz-timing .hint-line { font-size: 13px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+    .puzzle-container.pz-timing {
+        --pw: 860px;
+        padding: 14px 23px 20px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        height: min(100%, 392px);
+    }
+    .pz-timing .puzzle-title { margin: 0; align-self: center; }
+    .pz-timing .panel-foot { margin: 0; grid-area: 1 / 2; }
+    .pz-timing .panel-foot .medal.sm { --mw: 37px; flex-direction: row; }
+    .pz-timing .pz-body {
+        grid-column: 1 / -1;
+        grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(44px, 1fr);
+        gap: 6px 16px;
+    }
+    .pz-timing .pz-play { display: contents; }
+    .pz-timing .pz-reflection { grid-area: 1 / 1 / 4 / 2; height: 100%; }
+    .pz-timing .pz-aside { max-height: 100%; }
+    .pz-timing .pz-actions { --mw: 42px; padding-inline: 0; gap: 8px; }
+    .pz-timing .puzzle-hint { font-size: 13px; line-height: 1.5; }
+    .pz-timing .pz-body:has(.hint-line) .pz-aside { grid-row: 2 / 4; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pz-timing .pz-reflection[data-phase] > * { animation: none; transition: none; }
+}

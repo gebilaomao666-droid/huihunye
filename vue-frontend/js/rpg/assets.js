@@ -1,15 +1,15 @@
 const CHAPTER_BACKGROUNDS = {
-    '第一章：末班车与夜路': 'img/bg/ch01_bus.jpg',
-    '第二章：三条死规矩': 'img/bg/ch02_living_room.jpg',
-    '第三章：熄灭的灯与厨房': 'img/bg/ch03_kitchen.jpg',
-    '第四章：纸人围灵': 'img/bg/ch02_living_room.jpg',
-    '第五章：出棺': 'img/bg/ch02_living_room.jpg',
-    '第六章：地下的喜房': 'img/bg/ch04_basement.jpg',
-    '第七章：纸人村': 'img/bg/ch06_village_street.jpg',
-    '第八章：冥婚大典': 'img/bg/ch05_shrine.jpg',
-    '第九章：真相': 'img/bg/ch02_living_room.jpg',
-    '第十章：回魂': 'img/bg/ch10_ritual.jpg',
-    '二周目：第一个新郎': 'img/ending/ending_g_keeper.webp'
+    '第一章：末班车与夜路': 'img/night/bg/ch01_bus.webp',
+    '第二章：三条死规矩': 'img/night/bg/ch02_living_room.webp',
+    '第三章：熄灭的灯与厨房': 'img/night/bg/ch03_kitchen.webp',
+    '第四章：纸人围灵': 'img/night/bg/ch02_living_room.webp',
+    '第五章：出棺': 'img/night/bg/ch02_living_room.webp',
+    '第六章：地下的喜房': 'img/night/bg/ch04_basement.webp',
+    '第七章：纸人村': 'img/night/bg/ch06_village_street.webp',
+    '第八章：冥婚大典': 'img/night/bg/ch05_shrine.webp',
+    '第九章：真相': 'img/night/bg/ch02_living_room.webp',
+    '第十章：回魂': 'img/night/bg/ch10_ritual.webp',
+    '二周目：第一个新郎': 'img/night/bg/ng_workshop.webp'
 };
 
 const SCENE_NAMES = {
@@ -69,20 +69,16 @@ const CHARACTER_NAMES = {
 };
 
 const OPTIONAL_ART_ASSETS = [
-    'img/bg/ch01_bus.jpg',
-    'img/closeup/closeup_phone_message.jpg',
-    'img/closeup/closeup_bus_window_reflection.jpg',
-    'img/closeup/closeup_bus_window_face.jpg',
-    'img/closeup/closeup_rearview_mirror.jpg',
-    'img/closeup/closeup_driver_hands.jpg',
-    'img/bg/ch01_village_gate_burning_paper.jpg',
-    'img/closeup/closeup_dead_frogs_ash.jpg',
-    'img/closeup/closeup_wet_footprints.jpg',
-    'img/item/item_note.jpg',
-    'img/item/item_match.jpg',
-    'img/item/item_red_string.jpg',
-    'img/item/item_key.jpg',
-    'img/item/item_peach_talisman.jpg'
+    'img/night/bg/ch01_bus.webp',
+    'img/night/closeup/closeup_phone_message.webp',
+    'img/night/closeup/closeup_rearview_mirror.webp',
+    'img/night/closeup/closeup_driver_hands.webp',
+    'img/night/bg/ch01_village_gate_burning_paper.webp',
+    'img/night/item/item_note.webp',
+    'img/night/item/item_match.webp',
+    'img/night/item/item_red_string.webp',
+    'img/night/item/item_key.webp',
+    'img/night/item/item_peach_talisman.webp'
 ];
 
 function sceneNameForChapter(chapter = '') {
@@ -107,15 +103,15 @@ function speakerForCharacter(url = '') {
 
 function preloadImageList() {
     return [
-        'img/death/death_12_wedding.jpg',
-        'img/death/death_01_lost_paper_people.jpg',
-        'img/death/death_09_possess.jpg',
-        'img/bg/under_bed.jpg',
-        'img/bg/ch02_hall_explore_v2.jpg',
-        'img/closeup/closeup_blood_note.jpg',
-        'img/closeup/closeup_spirit_lamp_dim.jpg',
-        'img/closeup/closeup_altar_ash_red_string.jpg',
-        'img/closeup/closeup_coffin_sealed_name_tag.jpg',
+        'img/night/death/death_12_wedding.webp',
+        'img/night/death/death_01_lost_paper_people.webp',
+        'img/night/death/death_09_possess.webp',
+        'img/night/bg/under_bed.webp',
+        'img/night/bg/ch02_hall_explore_v2.webp',
+        'img/night/closeup/closeup_blood_note.webp',
+        'img/night/closeup/closeup_spirit_lamp_dim.webp',
+        'img/night/closeup/closeup_altar_ash_red_string.webp',
+        'img/night/closeup/closeup_coffin_sealed_name_tag.webp',
         ...Object.values(CHAPTER_BACKGROUNDS),
         ...Object.values(UI_ASSETS)
     ];

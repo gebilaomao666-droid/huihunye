@@ -2,29 +2,32 @@ import { apiPost, apiGet, isApiOffline } from './api.js?v=20261012-end';
 import { initAudio, resumeAudio, playTone, playHeartbeat, playScream, playKnock, playWhisper, playTinnitus, startBgm, stopBgm, playSuonaPhrase, playJumpscareSfx, setSfxEnabled } from './audio.js?v=20261012-end';
 // v2 音频新增接口用命名空间按需调用(浏览器若还缓存着旧 audio.js 也不会因缺导出而整页报错)
 import * as audioExt from './audio.js?v=20261012-end';
-import { NODES, ITEMS, HINT_SYSTEM, BPM_MAP, SFX_MAP, MESSAGES } from './nodes.js?v=20261012-end';
+import { NODES, ITEMS, HINT_SYSTEM, BPM_MAP, SFX_MAP, MESSAGES } from './nodes.js?v=20261214-story3';
 import { t, setLang, getLang } from './i18n.js?v=20261012-end';
-import { gameRuntime } from './rpg/runtimeInstance.js?v=20261012-end';
+import { gameRuntime } from './rpg/runtimeInstance.js?v=20261214-story3';
 import { getVisibleHotspots, resolveHotspot } from './rpg/sceneEngine.js?v=20261012-end';
-import { CHAPTER_BACKGROUNDS, objectiveForNode, sceneNameForChapter, speakerForCharacter } from './rpg/assets.js?v=20261012-end';
+import { CHAPTER_BACKGROUNDS, objectiveForNode, sceneNameForChapter, speakerForCharacter } from './rpg/assets.js?v=20261214-story3';
 import { KEYS, readJSON, writeJSON, readRaw, writeRaw, remove as removeKey } from './storage.js?v=20261012-end';
-import { sceneMixin } from './sceneMixin.js?v=20261012-end';
-import { uiMixin } from './uiMixin.js?v=20261012-end';
-import { smsMixin } from './smsMixin.js?v=20261012-end';
-import { persistenceMixin } from './persistenceMixin.js?v=20261012-end';
-import { soulMixin } from './soulMixin.js?v=20261012-end';
-import { extMixin } from './extMixin.js?v=20261012-end';
+import { sceneMixin } from './sceneMixin.js?v=20261214-story3';
+import { uiMixin } from './uiMixin.js?v=20261214-story3';
+import { smsMixin } from './smsMixin.js?v=20261214-story3';
+import { persistenceMixin } from './persistenceMixin.js?v=20261214-story3';
+import { soulMixin } from './soulMixin.js?v=20261214-story3';
+import { extMixin } from './extMixin.js?v=20261214-story3';
+
+import { explorationArt } from './explorationArt.js?v=20261214-story3';
 
 const { createApp } = Vue;
 
-// 理智过低时随机注入的幻觉句池
-const HALLUCINATIONS = [
-    '（你眼角的余光里，墙上的影子比你多动了一下。）',
-    '（有人在你耳边很轻地、很慢地数着数：……四，五。）',
-    '（你低头看自己的手，怎么数都数不清到底有几根手指。）',
-    '（屋子里飘着一股香灰味，可这里并没有点香。）',
-    '（你听见自己的名字被人念了一遍——声音是从你身后传来的。）'
-];
+// 低理智时，只有第一次经过这些地方才会听见异响。
+const HALLUCINATIONS = {
+    node11: '（锅盖在响。一下，又一下。你数到九，它又响了一下。）',
+    node13: '（你低下头。地上多出一个影子，正踮着脚，挨个数你的手指。）',
+    node17: '（有人在门外学你咳嗽。隔了一会儿，你才觉得嗓子痒。）',
+    node22: '（石壁上有个人跟着你走。你停了，它还往前挪了半步。）',
+    node24: '（隔着一条街，有人叫你。最后一个字，叫成了你爹的名字。）',
+    node9x_yinyang_road: '（你听见身后也有一双鞋，专挑你落脚的地方踩。）',
+};
 
 const DEFAULT_STATS = () => ({ sanity: 100, maxSanity: 100, fear: 0, maxFear: 100 });
 
@@ -154,7 +157,7 @@ const Rpg2DStage = {
 };
 
 createApp({
-    mixins: [sceneMixin, uiMixin, smsMixin, persistenceMixin, soulMixin, extMixin],
+    mixins: [sceneMixin, explorationArt, uiMixin, smsMixin, persistenceMixin, soulMixin, extMixin],
     components: {
         'rpg-2d-stage': Rpg2DStage
     },
@@ -165,8 +168,6 @@ createApp({
             chapterCheckpoint: null,
             loading: true,
             loadingText: '',
-            loadingPct: -1,
-            loadingItem: '',
 
             // 玩家信息
             playerName: '',
@@ -177,7 +178,7 @@ createApp({
             currentNodeId: 'node01',
             currentNode: null,
             choicePath: [],
-            pathVia: [],          // 与 choicePath 对齐: 该步是从哪个探索热点/出口走的(选项为 null)
+            pathVia: [],          // 与 choicePath 对齐: 该步是从哪个探索热点/出口走的(选项存原文，兼容旧存档的 null)
             resumeInfo: null,     // 开始界面"继续上次"用的续玩快照
             starting: false,
             lastWordSubmitting: false,
@@ -383,16 +384,16 @@ createApp({
             const fear = (this.playerStats && this.playerStats.fear) ? this.playerStats.fear / 100 : 0;
             return Math.min(g * 0.7 + fear * 0.3, 1);
         },
-        // 对白颜色: 在 JS 端线性插值(陈旧米黄 #e7d6b0 → 血红 #bf2018), 比 CSS color-mix 在旧 webview 更可靠
+        // 随剧情染上一点朱色，保留纸白的亮度。
         storyInkColor() {
             const p = this.storyProgress;
-            const a = [232, 217, 176], b = [226, 128, 104];   // 米黄 → 血色米红(底是暗红漆板, 纯血红看不清)
+            const a = [242, 232, 213], b = [239, 190, 161];
             const c = a.map((v, i) => Math.round(v + (b[i] - v) * p));
             return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
         },
         storyInkGlow() {
             const p = this.storyProgress;
-            return `0 2px 3px #000, 0 0 ${(p * 11).toFixed(1)}px rgba(176,22,14,${(p * 0.6).toFixed(2)})`;
+            return `0 2px 3px #000, 0 0 ${(p * 11).toFixed(1)}px rgba(176,22,14,${(p * 0.23).toFixed(2)})`;
         },
         // 探索界面内可就地合成的配方: 背包里材料齐、产物还没有的(免去退出开背包)
         craftableRecipes() {
@@ -413,10 +414,9 @@ createApp({
         currentChapter() {
             return this.currentNode?.chapter || '';
         },
-        // 对白板左上角的角色名牌: 有立绘时按立绘认人
         speakerName() {
-            if (!this.characterVisible || !this.characterUrl) return '';
-            return speakerForCharacter(this.characterUrl);
+            if (this.currentNode?.speakerName) return this.currentNode.speakerName;
+            return this.characterVisible && this.characterUrl ? speakerForCharacter(this.characterUrl) : '';
         },
         // 纸类线索(纸条/符/庚帖/族谱…)的特写写在黄纸上, 其余写在漆板上
         closeupIsPaper() {
@@ -447,17 +447,17 @@ createApp({
             return this.currentNode?.sceneName || sceneNameForChapter(this.currentNode?.chapter || '');
         },
         currentObjective() {
+            // 走下末班车后，任务跟着脚下的路走。
+            if (!this.selectedItem && ['node04', 'node05', 'node05b'].includes(this.currentNodeId)) {
+                return this.currentNodeId === 'node05b' ? '看看门槛上的布鞋' : '沿村路回老宅';
+            }
             return objectiveForNode(this.currentNode, {
                 selectedItem: this.selectedItem,
                 sceneExploreVisible: this.sceneExploreVisible
             });
         },
         exploreProgressText() {
-            if (!this.sceneExploreVisible) return '';
-            const total = this.exploreAllHotspots.length || 0;
-            const visible = this.exploreHotspots.length || 0;
-            if (!total) return '暂无可调查目标';
-            return `可疑处 ${visible}/${total}`;
+            return `可调查 ${this.exploreHotspots.length} 处`;
         },
         visibleChoices() {
             return gameRuntime.getVisibleChoices(this.currentNode, {
@@ -480,10 +480,10 @@ createApp({
         this.inventory = gameRuntime.normalizeInventory(this.inventory);
 
         // 预加载恐怖资源
-        // 性能: 不在首屏立即预加载(会和 JS 模块抢连接), 改为空闲时只预加载开场章节, 之后按章节懒加载(见 preloadAssets)
+        // 性能: 不在首屏立即预加载(会和 JS 模块抢连接), 改为空闲时只预加载开场画面, 之后跟着路线加载(见 preloadAssets)
         const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
         // 首页空闲时就把第一章的图拉下来: 手机网络慢, 否则一进游戏公交车要等好几秒才显影
-        idle(() => { this.preloadAssets(); this.preloadAssets('第一章：末班车与夜路'); }, { timeout: 4000 });
+        idle(() => { this.preloadImage(NODES.node01.bgImage); this.preloadImage(NODES.node04.bgImage); }, { timeout: 4000 });
         this.pageHidden = document.hidden;
         document.addEventListener('visibilitychange', () => { this.pageHidden = document.hidden; });
         this.setupMobileShell();
@@ -744,87 +744,52 @@ createApp({
         },
 
         // ===== 预加载恐怖资源 =====
-        // 性能: 原来开局就全量预加载 32 张图(约 11MB, 含 UI 大贴图)。改为按章节懒加载:
-        // 只预加载“当前章节”节点用到的背景/立绘/CG/特写, UI 贴图交给 CSS 在面板打开时再取
-        preloadAssets(chapter) {
-            const ch = chapter || '第一章：末班车与夜路';
-            this._preloadedChapters = this._preloadedChapters || new Set();
-            this._preloadedImgs = this._preloadedImgs || new Set();
-            const list = [];
-            if (!chapter) list.push('img/death/death_12_wedding.jpg', 'img/death/death_09_possess.jpg'); // 惊吓/监控弹层要零延迟
-            if (chapter && !this._preloadedChapters.has(ch)) {
-            this._preloadedChapters.add(ch);
-            list.push(CHAPTER_BACKGROUNDS[ch]);
-            Object.values(NODES).forEach((n) => {
-                if (!n || n.chapter !== ch) return;
-                list.push(n.bgImage, n.sceneImage, n.character, n.deathCG, n.endingCG, n.closeupImage);
-                (n.hotspots || []).forEach((h) => list.push(h && h.closeupImage));
-            });
+        // 封面空闲预取和点击“入宅”共用同一次请求，失败时允许重试。
+        preloadImage(src) {
+            if (!src || typeof src !== 'string') return;
+            const images = this._preloadedImgs || (this._preloadedImgs = new Map());
+            if (!images.has(src)) {
+                const ready = new Promise((resolve) => {
+                    const img = new Image();
+                    img.decoding = 'async';
+                    img.onload = () => resolve();
+                    img.onerror = () => { images.delete(src); resolve(); };
+                    img.src = src;
+                });
+                images.set(src, ready);
             }
-            const waits = [];
-            list.forEach((src) => {
-                if (!src || typeof src !== 'string' || this._preloadedImgs.has(src)) return;
-                this._preloadedImgs.add(src);
-                const img = new Image();
-                img.decoding = 'async';
-                waits.push(new Promise((res) => { img.onload = img.onerror = () => res(); }));
-                img.src = src;
-            });
-            return Promise.all(waits);
+            return images.get(src);
         },
-        // 开局全量预热: 把游戏里所有图片一次拉完, 带进度; 已经热过就直接放行
-        collectAllImages() {
-            const set = new Set();
-            const add = (v) => { if (typeof v === 'string' && /^img\//.test(v)) set.add(v); };
-            Object.values(CHAPTER_BACKGROUNDS).forEach(add);
-            Object.values(NODES).forEach((n) => {
-                if (!n) return;
-                [n.bgImage, n.sceneImage, n.character, n.deathCG, n.endingCG, n.closeupImage].forEach(add);
-                (n.hotspots || []).forEach((h) => h && add(h.closeupImage));
-            });
-            Object.values(ITEMS).forEach((it) => it && add(it.image));
-            return [...set];
+        preloadAssets(node) {
+            // 只预读即将看到的画面。特写跟随探索场景加载，结局和死法在抵达时加载。
+            const images = new Set([node.sceneImage, node.deathCG, node.endingCG]);
+            for (const choice of node.choices || []) {
+                const next = NODES[choice.next];
+                if (next && !next.isDeath && !next.isEnding) images.add(next.bgImage || next.sceneImage);
+            }
+            for (const hs of node.hotspots || []) images.add(hs.closeupImage);
+            for (const src of images) if (src) this.preloadImage(src);
         },
-        async ensureAssetsLoaded() {
-            if (this._assetsReady) return;
-            const list = this.collectAllImages().filter((src) => !(this._preloadedDone && this._preloadedDone.has(src)));
-            this._preloadedDone = this._preloadedDone || new Set();
-            const total = list.length;
-            if (!total) { this._assetsReady = true; return; }
-            const kind = (src) => ({ bg: '场景', closeup: '特写', death: '死法', ending: '结局', char: '人物', item: '道具' })[(src.split('/')[1] || '')] || '画面';
-            let done = 0;
-            this.loadingText = '资源预热中';
-            this.loadingPct = 0;
-            this.loadingItem = '';
-            this.loading = true;
-            const tick = (src) => {
-                done += 1;
-                this.loadingPct = Math.round(done / total * 100);
-                this.loadingItem = `${kind(src)} ${done} / ${total}`;
-            };
-            const loadOne = (src) => new Promise((res) => {
-                const img = new Image();
-                img.decoding = 'async';
-                img.onload = img.onerror = () => { this._preloadedDone.add(src); tick(src); res(); };
-                img.src = src;
-            });
-            // 6 路并发, 整体最多等 120 秒(网太差就放行, 后面边玩边补)
-            const queue = list.slice();
-            const worker = async () => { while (queue.length) await loadOne(queue.shift()); };
-            const all = Promise.all(Array.from({ length: 6 }, worker));
-            await Promise.race([all, new Promise((r) => setTimeout(r, 120000))]);
-            this._assetsReady = done >= total;
-            this.loading = false;
-            this.loadingPct = -1;
-            this.loadingItem = '';
+        // 进场只等眼前这一幕。慢网保留封面一小会儿，超时后交给原有的显影提示。
+        async ensureAssetsLoaded(nodeId) {
+            const node = this.getNodeData(nodeId);
+            if (!node) return;
+            const first = node.bgImage || node.sceneImage || CHAPTER_BACKGROUNDS[node.chapter];
+            const ready = Promise.all([first, node.sceneImage, node.character].map(src => this.preloadImage(src)));
+            const show = setTimeout(() => {
+                this.loadingText = node.sceneName || '夜路渐明';
+                this.loading = true;
+            }, 250);
+            let timeout;
+            try {
+                await Promise.race([ready, new Promise(resolve => { timeout = setTimeout(resolve, 6000); })]);
+            } finally {
+                clearTimeout(show);
+                clearTimeout(timeout);
+                this.loading = false;
+                this.loadingText = '';
+            }
         },
-        // 下一章名(按章节顺序表), 用于提前预载
-        nextChapterOf(chapter) {
-            const keys = Object.keys(CHAPTER_BACKGROUNDS);
-            const i = keys.indexOf(chapter);
-            return i >= 0 && i + 1 < keys.length ? keys[i + 1] : null;
-        },
-
         // ===== 开始游戏 =====
         // 新开一局(开始界面"入宅守灵"/"重新开始"、死亡/结局"重新来过")
         async startGame() {
@@ -833,8 +798,7 @@ createApp({
             this.starting = true;
             try {
                 try { initAudio(); resumeAudio(); if (audioExt.playUi) audioExt.playUi('light'); } catch (e) {}
-                // 图没到齐就开场, 手机上第一张就是黑的; 开局把全部图片预热完再进(带进度条)
-                try { await this.ensureAssetsLoaded(); } catch (e) { this.loading = false; }
+                try { await this.ensureAssetsLoaded(this._ngRun ? 'ng_01' : 'node01'); } catch (e) { this.loading = false; }
                 this.resetRun({ keepSnapshot: false, stayOnScreen: true });
                 this.bumpRuns();
                 this.gameStartTime = Date.now();
@@ -861,7 +825,7 @@ createApp({
             this.starting = true;
             try {
                 try { initAudio(); resumeAudio(); if (audioExt.playUi) audioExt.playUi('light'); } catch (e) {}
-                try { await this.ensureAssetsLoaded(); } catch (e) { this.loading = false; }
+                try { await this.ensureAssetsLoaded(snap.nodeId); } catch (e) { this.loading = false; }
                 this.stopRunTimers();
                 this.inventory = gameRuntime.normalizeInventory(snap.inventory || []);
                 this.flags = { ...(snap.flags || {}) };
@@ -1155,7 +1119,7 @@ createApp({
             // 多周目文本注入
             node = this.injectNewGamePlusText(node);
             this.currentNode = node;
-            if (node.chapter) { this.preloadAssets(node.chapter); const nx = this.nextChapterOf(node.chapter); if (nx) this.preloadAssets(nx); } // 当前章 + 下一章提前预载
+            this.preloadAssets(node);
 
             this._updateBgm(node);
 
@@ -1228,15 +1192,9 @@ createApp({
             this.persistRun();
 
             // 文字
-            let text = node.text || '';
-            // 条件段: 有/无某旗标时接在正文后
-            (node.condTexts || []).forEach((c) => {
-                if (Boolean(this.flags[c.flag]) !== Boolean(c.not)) text += '\n\n' + c.text;
-            });
-            // 理智过低: 注入幻觉(节点可配 hallucinationText, 否则用通用句池)
-            if (this.playerStats.sanity < 30 && !node.isDeath && !node.isEnding && !node.isFinal) {
-                text = text + '\n\n' + (node.hallucinationText || HALLUCINATIONS[Math.floor(Math.random() * HALLUCINATIONS.length)]);
-            }
+            let text = gameRuntime.storyText(node, this.flags);
+            const echo = node.hallucinationText || HALLUCINATIONS[nodeId];
+            if (echo && !restore && !this._seenNodes?.has(nodeId) && this.playerStats.sanity < 30) text += '\n\n' + echo;
             this.fullText = text;
             this.displayText = '';
 
@@ -1347,7 +1305,8 @@ createApp({
         // ===== 场景背景切换 =====
         updateBackground(node) {
             // 优先使用节点显式配置，否则按章节自动匹配
-            let bgImage = node.bgImage;
+            const prepared = node.preparedImage && this.flags.charm_placed && this.flags.name_matched && this.flags.incense_set;
+            let bgImage = prepared ? node.preparedImage : node.bgImage;
             if (!bgImage && this.rpgMode && node.sceneImage && !node.sceneImageNext && !node.exploreScene) {
                 bgImage = node.sceneImage;
             }
@@ -1466,7 +1425,8 @@ createApp({
                         clearTimeout(this.typeTextTimer);
                         this.typeTextTimer = null;
                     }
-                    this.displayText = pageText().replace(/\n/g, '<br>');
+                    this.displayText = Array.from(pageText(), esc).join('')
+                        .replace(/\n\n/g, '<br><span class="para-gap"></span>').replace(/\n/g, '<br>');
                     if (p >= pages.length - 1) {
                         this._typeFinish = null;
                         this.pageWaiting = false;
@@ -1488,7 +1448,11 @@ createApp({
                 const render = () => {
                     chars = Array.from(pageText());
                     let html = '';
-                    for (const ch of chars) html += ch === '\n' ? '<br class="tw-c">' : '<span class="tw-c">' + esc(ch) + '</span>';
+                    for (const [index, ch] of chars.entries()) {
+                        if (ch !== '\n') html += '<span class="tw-c">' + esc(ch) + '</span>';
+                        else if (chars[index - 1] === '\n') html += '<span class="tw-c para-gap"></span>';
+                        else html += '<br class="tw-c">';
+                    }
                     this.displayText = html + '<span class="cursor"></span>';
                 };
                 render();
@@ -1599,7 +1563,8 @@ createApp({
             const next = gameRuntime.resolveChoiceTarget(choice, { flags: this.flags });
             if (choice.setFlags) this.flags = { ...this.flags, ...choice.setFlags };
             if (choice.item) this.inventory = gameRuntime.addItem(this.inventory, choice.item);
-            this.goTo(next, null);
+            // 同一去向可以有不同回答，记录玩家实际点的那一句。
+            this.goTo(next, { choice: choice.text });
         },
 
         // 应用数值变化 (选择/节点的 statEffect: { sanity, fear } 增量, 自动钳制)
@@ -1797,7 +1762,7 @@ createApp({
             this.uiShatter = true;
             document.body.classList.add('final-flash');
             // 结局正文: 标题由 .ending-title 显示, 在线人数由 .online-stats 显示, 这里都不再拼
-            this.endingText = node.text || '';
+            this.endingText = this.fullText || node.text || '';
             removeKey(KEYS.run);   // 本局已结束, 不再提供"继续上次"
 
             // ===== 结局CG展示: 3.5 秒后自动淡出, 也可点击关闭 =====
@@ -1813,6 +1778,7 @@ createApp({
 
             // 记录结局(+ 成就)
             if (node.endingCode) {
+                this.rememberEnding(node);
                 this.recordEnding(node.endingCode, node.endingName);
                 this.maybeExtNotice();
             }
@@ -1869,7 +1835,9 @@ createApp({
                 if (!node) continue;
                 const nextId = i < this.choicePath.length - 1 ? this.choicePath[i + 1] : this.currentNodeId;
                 const via = this.pathVia ? this.pathVia[i] : null;
-                const choice = !via && node.choices ? node.choices.find(c => c.next === nextId) : null;
+                const choice = typeof via?.choice === 'string'
+                    ? node.choices?.find(c => c.text === via.choice && (c.next === nextId || c.elseNext === nextId))
+                    : !via && node.choices ? node.choices.find(c => c.next === nextId) : null;
                 if (choice) {
                     answers.push({
                         question_index: i,
@@ -1879,7 +1847,7 @@ createApp({
                         node_id: nodeId,
                         chapter: node.chapter
                     });
-                } else if (via || node.exploreScene || node.puzzle) {
+                } else if (typeof via === 'string' || node.exploreScene || node.puzzle) {
                     // 探索场景/谜题: 按热点或出口记录
                     answers.push({
                         question_index: i,
