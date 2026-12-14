@@ -6,7 +6,8 @@
     <title>回魂夜 · 纸人招魂</title>
     <!-- 性能: 无构建时浏览器要逐层解析 import 才知道子模块, 这里一次性预声明全部模块, 避免三层瀑布
          (href 必须与 import 语句里的 ?v= 完全一致, 改版本号时一起改) -->
-    <link rel="modulepreload" href="js/app.js?v=20261214-story3">
+    <link rel="modulepreload" href="js/app.js?v=20261214-monitor1">
+    <link rel="modulepreload" href="js/metrics.js?v=20261214-monitor1">
     <link rel="modulepreload" href="js/api.js?v=20261012-end">
     <link rel="modulepreload" href="js/audio.js?v=20261012-end">
     <link rel="modulepreload" href="js/nodes.js?v=20261214-story3">
@@ -365,7 +366,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                                 <div class="fin-text ending-text">
                                     <p v-for="(p, i) in paras(endingText)" :key="i">{{ p }}</p>
                                     <div class="online-stats" v-if="onlineInfo">
-                                        <p>还有 {{ onlineInfo.active_players }} 个灵魂正在黑暗中挣扎，最近有 {{ onlineInfo.recent_deaths }} 人永远留在了这里。</p>
+                                        <p>此刻还有 {{ onlineInfo.active_players }} 个灵魂在宅中徘徊。过去一天，老宅添了 {{ onlineInfo.recent_deaths }} 笔死账。</p>
                                     </div>
                                 </div>
                             </section>
@@ -512,6 +513,13 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                         <div class="setting-row-rpg">
                             <span class="setting-label">震动</span>
                             <button type="button" class="medal sm toggle-switch" :class="{ on: vibrationEnabled }" role="switch" :aria-checked="vibrationEnabled ? 'true' : 'false'" @click="vibrationEnabled = !vibrationEnabled; saveSettings()"><span class="m obj tk-a"><b class="g">{{ vibrationEnabled ? '开' : '关' }}</b></span></button>
+                        </div>
+                        <div class="setting-row-rpg">
+                            <div>
+                                <span class="setting-label">试玩统计</span>
+                                <p class="soul-tip" style="text-align:left;margin:5px 0" id="metrics-note">用随机编号统计访问、前台游玩时长、章节、死法和结局。关闭后停止上报，不影响存档。</p>
+                            </div>
+                            <button type="button" class="medal sm toggle-switch metrics-toggle" :class="{ on: metricsEnabled }" aria-label="试玩统计" aria-describedby="metrics-note" :aria-pressed="metricsEnabled" @click="toggleMetrics"><span class="m obj tk-b"><b class="g">{{ metricsEnabled ? '开' : '关' }}</b></span></button>
                         </div>
                         <details class="credits">
                             <summary>音乐与音效致谢</summary>
@@ -815,9 +823,9 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
                         <p v-else-if="worldState === 'offline'" class="book-empty">账簿暂时翻不开（网络不通）。<button type="button" class="link-btn" @click="loadWorld">再试一次</button></p>
                         <template v-else-if="worldStats">
                             <div class="world-sum">
-                                <div class="ws"><b>{{ worldStats.total_sessions }}</b><span>人踏入老宅</span></div>
+                                <div class="ws"><b>{{ worldStats.total_sessions }}</b><span>次踏入老宅</span></div>
                                 <div class="ws"><b>{{ worldStats.total_deaths }}</b><span>次死在里面</span></div>
-                                <div class="ws"><b>{{ worldStats.total_completed }}</b><span>人走到结局</span></div>
+                                <div class="ws"><b>{{ worldStats.total_completed }}</b><span>次走到结局</span></div>
                                 <div class="ws"><b class="sm">{{ worldClearText }}</b><span>走出来通常要</span></div>
                             </div>
                             <h3 class="world-h">死法排行</h3>
@@ -892,7 +900,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=20261214-story3"></script>
+    <script type="module" src="js/app.js?v=20261214-monitor1"></script>
     <script>
         // 极简 Service Worker: 不缓存任何资源(避免旧界面被缓存), 只为让浏览器允许「添加到桌面」
         if ('serviceWorker' in navigator) {

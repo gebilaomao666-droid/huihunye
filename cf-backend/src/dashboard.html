@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#172421">
+<title>回魂夜 · 试玩统计</title>
+<style>
+:root {
+    --ink:#202b28; --muted:#676961; --red:#a33a2c; --jade:#286960;
+    --line:#dcd7ca; --paper:#fffef8; --gold:#dec393;
+    --song:"Songti SC","STSong","SimSun",serif;
+    font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--ink); background:#f3f0e7; font-variant-numeric:tabular-nums;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body,h1,h2,p,ol {margin:0}
+h1,h2 {font-family:var(--song); letter-spacing:.06em}
+h2 {font-size:20px}
+button,input {font:inherit; color:inherit}
+button {border:0; background:none; padding:0; cursor:pointer}
+button:disabled {cursor:wait; opacity:.66}
+button:focus-visible,input:focus-visible {outline:3px solid #bc823b; outline-offset:3px}
+button:hover:not(:disabled) {text-decoration:underline; text-underline-offset:4px}
+small,.note,#stamp {font-size:13px; color:var(--muted)}
+.night {
+    position:relative; overflow:hidden; isolation:isolate; color:#faf2da;
+    background:linear-gradient(105deg,#101e1c 8%,#2e4641 55%,#162723 100%);
+}
+.land {position:absolute; right:0; bottom:0; width:700px; height:100%; z-index:-1; pointer-events:none}
+.brand {display:flex; align-items:center; gap:16px}
+.seal {
+    display:inline-grid; place-content:center; color:#fff2d9; background:#a33929;
+    border:2px solid #a33929; box-shadow:inset 0 0 0 1px #f2bba4;
+    width:32px; height:73px; font:bold 17px/1.14 var(--song); transform:rotate(-2deg);
+}
+#gate {min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:20px; background:#13201e}
+.login {width:min(100%,420px); border-radius:10px; overflow:hidden; box-shadow:0 20px 100px #0006}
+.login .night {padding:32px; height:186px}
+.login .land {right:-8%; width:120%}
+.login h1 {font-size:30px}
+.login p {margin-top:4px; color:var(--gold); font-size:13px; letter-spacing:.14em}
+form {padding:32px 32px 12px; background:var(--paper)}
+label {font-weight:600}
+input,form button {display:block; border-radius:5px; width:100%; padding:11px 14px}
+input {margin:10px 0 18px; font-size:16px; background:#fff; border:1px solid #c7c2b5}
+form button {background:var(--red); color:#fff; letter-spacing:.12em}
+#loginMessage {display:block; min-height:40px; padding-top:10px; text-align:center}
+#loginMessage.error {color:var(--red)}
+.wrap {width:min(1220px,93%); margin:auto}
+header .land {
+    right:25%; width:560px;
+    mask-image:linear-gradient(to right,transparent,#000 19%,#000 82%,transparent);
+}
+.top {display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:152px}
+.top h1 {font-size:30px}
+.live {display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:14px; color:#e5e5d8}
+.live::before {content:""; width:7px; height:7px; background:#9dd8b4; border-radius:50%; box-shadow:0 0 0 4px #9dd8b420; margin:0 3px}
+.stale .live::before {background:#e69862; box-shadow:none}
+.live b {color:#fff}
+button[aria-busy="true"] svg {animation:spin .8s linear infinite}
+@keyframes spin {to {transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce) {button[aria-busy="true"] svg {animation:none}}
+.live span {color:var(--gold); margin-left:6px}
+.actions {display:flex; gap:10px}
+.actions button {border:1px solid #f6ebd057; border-radius:5px; padding:8px 15px; font-size:14px; background:#12201d66}
+#refresh {color:#fff4d8}
+#refresh svg {width:15px; vertical-align:-2px; margin-right:6px}
+.toolbar {display:flex; align-items:center; justify-content:space-between; margin:22px 0 18px; gap:10px; flex-wrap:wrap}
+nav {display:flex; padding:3px; background:#e6e2d7; border-radius:7px}
+nav button {padding:7px 20px; font-size:14px; border-radius:5px}
+nav [aria-pressed="true"] {color:white; background:var(--ink)}
+#warning {background:#f9e2ce; color:#863729; margin:0 0 16px; padding:10px 14px; border-left:3px solid var(--red)}
+.panel {border:1px solid var(--line); border-radius:9px; background:var(--paper); padding:22px 24px; min-width:0}
+.metrics,.middle,.ranks {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px}
+.metrics {grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; padding:20px 0}
+.metric {padding:0 24px; border-left:1px solid var(--line)}
+.metric:first-child {border-left:0}
+.metric strong {font-size:14px; font-weight:500}
+.value {font:600 clamp(32px,3.2vw,42px)/1.4 system-ui; margin:3px 0 4px; overflow-wrap:anywhere}
+.value i {font:400 14px system-ui; margin:0 4px; color:var(--muted)}
+.metric:first-child .value {color:var(--red)}
+.metric small {display:block}
+.middle,.ranks {margin-top:16px}
+.trend {grid-column:span 2}
+.section-head {display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+.legend {display:flex; gap:14px; font-size:13px}
+.legend span::before {display:inline-block; content:""; width:10px; height:10px; background:var(--jade); margin-right:6px; border-radius:2px}
+.legend span+span::before {background:#b9402b}
+.chart[hidden]+#point {display:grid; place-items:center; min-height:194px; color:var(--muted)}
+.chart {margin-top:36px; display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; padding-bottom:32px}
+.axis {display:flex; flex-direction:column; justify-content:space-between; text-align:right; height:156px; font-size:12px; line-height:0; color:var(--muted)}
+#plot {
+    display:flex; justify-content:space-around; align-items:stretch;
+    background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 50%; border-bottom:1px solid var(--line)
+}
+.tick {position:relative; flex:1; display:flex; align-items:flex-end; justify-content:center}
+.tick[aria-pressed=true] {background:#dbc99f33}
+.tick:hover {background:#c9bfab44}
+.tick:focus-visible {outline-offset:0}
+.tick b {width:78%; max-width:34px; background:var(--jade); border-radius:3px 3px 0 0}
+.tick b+b {position:absolute; bottom:0; width:42%; max-width:18px; border-radius:2px 2px 0 0; background:#b9402b}
+.tick span {position:absolute; bottom:-26px; font-size:12px; white-space:nowrap; color:var(--muted)}
+.tick:first-child span {left:0}
+.tick:last-child span {right:0}
+#point {min-height:22px; font-size:13px; color:var(--ink)}
+.progress {display:flex; flex-direction:column}
+.steps {margin:auto 0; padding:8px 0}
+.step {margin:15px 0}
+.pair {display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:14px; overflow-wrap:anywhere}
+.pair b {font:600 16px/1.4 system-ui; text-align:right; flex-shrink:0}
+.track {height:6px; background:#efede4; margin-top:7px; border-radius:3px; overflow:hidden}
+.track div {height:100%; background:var(--jade); border-radius:inherit}
+.step:last-child .track div,#deaths .track div {background:var(--red)}
+.progress .note,.rank .note {margin-top:5px}
+ol {padding:0; list-style:none}
+li {padding-top:17px}
+li+li {border-top:1px dashed var(--line); margin-top:16px}
+li small {display:block; margin-top:3px; overflow-wrap:anywhere}
+.empty {display:grid; place-items:center; min-height:124px; color:var(--muted); font-size:14px}
+details {margin:22px 0 38px; font-size:13px; color:var(--muted)}
+summary {cursor:pointer; width:fit-content; font-weight:600}
+details p {margin-top:7px}
+@media(max-width:1050px) {
+    .panel:not(.metrics) {padding:18px}
+    .metric {padding:0 16px}
+    header .land {width:480px; right:15%}
+    .middle,.ranks {gap:12px}
+    .middle {grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+    .trend {grid-column:auto}
+}
+@media(max-width:820px) {
+    .metrics {grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:24px; padding:16px 0}
+    .metric:nth-child(3) {border-left:0}
+    .ranks,.middle {grid-template-columns:minmax(0,1fr)}
+    header .land {right:-5%; opacity:.6}
+    .top h1 {font-size:24px}
+    .top {min-height:124px}
+    .rank .pair {font-size:15px}
+    .axis {height:130px}
+}
+@media(max-width:600px) {
+    .wrap {width:calc(100% - 28px)}
+    .login .night {padding:24px}
+    form {padding:24px 22px 8px}
+    .top {align-items:flex-start; padding:20px 0; min-height:103px}
+    .brand {gap:10px}
+    .top .seal {height:58px; width:25px; font-size:14px; flex:none}
+    .top h1 {font-size:21px}
+    .live {font-size:12px; gap:4px; margin-top:5px}
+    .live span {margin-left:1px}
+    .actions {gap:5px}
+    .actions button {padding:6px 8px; font-size:13px; white-space:nowrap}
+    #refresh svg {display:none}
+    header .land {right:-140px; opacity:.4}
+    .toolbar {margin:14px 0 10px}
+    nav {width:100%}
+    nav button {flex:1; padding:7px}
+    #stamp {font-size:12px}
+    .metric {padding:0 12px}
+    .value {font-size:28px}
+    .metric small {font-size:12px}
+    .metric strong {font-size:13px}
+    .panel:not(.metrics) {padding:16px}
+    .middle,.ranks {margin-top:12px}
+    h2 {font-size:18px}
+    .chart {gap:7px}
+    .legend {gap:8px}
+    .tick span {font-size:11px}
+}
+@media(max-width:395px) {
+    .live {position:absolute; left:5%; bottom:13px}
+    .top {padding-top:13px}
+    .top .seal {width:20px; font-size:11px; height:46px}
+    .actions {margin-top:4px}
+    .top h1 {font-size:19px}
+    .value {font-size:24px}
+}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol viewBox="0 0 600 200" id="hill" preserveAspectRatio="xMidYMax slice">
+        <circle cx="441" cy="77" r="37" fill="#ebcf9e"/>
+        <path d="M0 122Q57 71 103 100T212 81Q256 56 317 107T466 86Q498 77 554 99L600 84V200H0Z" fill="#517169" opacity=".6"/>
+        <path d="M0 116Q88 172 160 127T323 135T493 114Q554 87 600 151V200H0Z" fill="#213833"/>
+        <path d="M0 176Q121 152 177 178T360 160Q477 140 600 157V200H0Z" fill="#142622"/>
+        <g fill="#112420">
+            <path d="M357 145h76v21h-76zM366 112h57v42h-57zM346 118q21 1 35-19h26q11 18 35 19l-8 6h-80zM374 97q20-2 20-20q0 18 21 20v3h-41z"/>
+            <path d="M271 172h10l-2-40 20-36 33-11-33 6 7-21-12 23-16 24-5-26 19-27-21 20-13-19 11 28 2 31-26-21-10-20 6 22 29 29z"/>
+        </g>
+        <path stroke="#d07549" stroke-width="4" d="M372 129v9m10-9v9m24-9v9m10-9v9"/>
+    </symbol>
+</svg>
+<main id="gate">
+    <div class="login">
+        <div class="night">
+            <svg class="land" aria-hidden="true"><use href="#hill"/></svg>
+            <div class="brand">
+                <span class="seal" aria-hidden="true">回<br>魂<br>夜</span>
+                <div><h1>试玩统计</h1><p>回魂夜 · 纸人招魂</p></div>
+            </div>
+        </div>
+        <form autocomplete="off">
+            <label for="key">管理口令</label>
+            <input type="password" id="key" required maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="请输入口令">
+            <button id="login">查看统计</button>
+            <small id="loginMessage" role="status">刷新或关闭页面后需重新登录</small>
+        </form>
+    </div>
+</main>
+<main id="board" hidden>
+    <header class="night">
+        <svg class="land" aria-hidden="true"><use href="#hill"/></svg>
+        <div class="wrap top">
+            <div class="brand">
+                <span class="seal" aria-label="回魂夜">回<br>魂<br>夜</span>
+                <div>
+                    <h1>试玩统计</h1>
+                    <p class="live">在线 <b id="online"></b> 人，其中 <b id="playingNow"></b> 人在玩 <span>近 90 秒</span></p>
+                </div>
+            </div>
+            <div class="actions">
+                <button id="refresh"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 8a7 7 0 1 0-1 6M17 2v6h-6"/></svg>刷新</button>
+                <button id="logout">退出</button>
+            </div>
+        </div>
+    </header>
+    <div class="wrap">
+        <div class="toolbar">
+            <nav aria-label="统计范围">
+                <button data-days="1" aria-pressed="true">今日</button>
+                <button data-days="7" aria-pressed="false">近 7 天</button>
+                <button data-days="30" aria-pressed="false">近 30 天</button>
+            </nav>
+            <p id="stamp" role="status"></p>
+        </div>
+        <p id="warning" role="alert" hidden></p>
+        <section class="panel metrics" aria-label="试玩概况">
+            <div class="metric">
+                <strong>访问人数</strong><div class="value" id="visitors"></div><small>页面打开 <b id="views"></b> 次</small>
+            </div>
+            <div class="metric">
+                <strong>游玩人数</strong><div class="value" id="players"></div><small>新开 <b id="starts"></b> 局 · 续玩 <b id="resumes"></b> 次</small>
+            </div>
+            <div class="metric">
+                <strong>人均游玩时长</strong><div class="value" id="duration"></div><small>仅计前台游玩时间</small>
+            </div>
+            <div class="metric">
+                <strong>多次开局人数</strong><div class="value" id="repeatPlayers"></div><small>累计新开至少两局</small>
+            </div>
+        </section>
+        <div class="middle">
+            <section class="panel trend">
+                <div class="section-head">
+                    <h2>访问与游玩</h2>
+                    <div class="legend"><span>访问人数</span><span>游玩人数</span></div>
+                </div>
+                <div class="chart">
+                    <div class="axis" aria-hidden="true"><span id="max"></span><span id="mid"></span><span>0</span></div>
+                    <div id="plot" role="group" aria-label="选择时间查看人数"></div>
+                </div>
+                <p id="point" aria-live="polite"></p>
+            </section>
+            <section class="panel progress">
+                <h2>玩家进度</h2>
+                <div class="steps">
+                    <div class="step"><div class="pair">开始或继续游玩<b id="conversion"></b></div><div class="track"><div id="playBar"></div></div></div>
+                    <div class="step"><div class="pair">新开局人数<b id="starters"></b></div><div class="track"><div id="startBar"></div></div></div>
+                    <div class="step"><div class="pair">达成任一结局<b id="completion"></b></div><div class="track"><div id="endBar"></div></div></div>
+                </div>
+                <p class="note">游玩率按访客计算，结局达成率按玩家计算。</p>
+            </section>
+        </div>
+        <div class="ranks">
+            <section class="panel rank">
+                <h2>最后停在哪一章</h2>
+                <p class="note">30 分钟无活动，排除死亡和结局</p>
+                <ol id="chapters"></ol>
+            </section>
+            <section class="panel rank">
+                <div class="section-head"><h2>死亡分布</h2><small>共 <b id="deathCount"></b> 次</small></div>
+                <p class="note">同一玩家多次死亡会分别计入</p>
+                <ol id="deaths"></ol>
+            </section>
+            <section class="panel rank">
+                <div class="section-head"><h2>结局达成率</h2><small>共 <b id="finishes"></b> 次</small></div>
+                <p class="note">各结局达成人数占游玩人数的比例</p>
+                <ol id="endings"></ol>
+            </section>
+        </div>
+        <details>
+            <summary>统计说明</summary>
+            <p>时段按北京时间划分。访问和游玩人数按匿名浏览器标识去重，同一个人换浏览器或清除数据后可能重复计数。离线和上报失败的记录可能遗漏。</p>
+            <p>在线人数取最近 90 秒仍在前台的访客。趋势图按小时或每天分别去重，同一人可出现在不同时段。</p>
+            <p>多次开局人数统计本期游玩过，且从统计启用后累计至少新开两局的玩家，继续存档不增加开局次数。同一人可达成多个结局。</p>
+            <p>暂离章节按玩家最后一次游玩估算，超过 30 分钟没有活动才计入，也包括返回菜单的情况。玩家之后仍可能回来。</p>
+        </details>
+    </div>
+</main>
+<script>
+(() => {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    let tabs;
+    const format = n => Number(n).toLocaleString('zh-CN');
+    const percent = (n,total) => total ? (100 * n / total).toFixed(1).replace(/\.0$/, '') + '%' : '—';
+    const bar = (element,n,total) => { element.style.width = total ? Math.min(100,100 * n / total) + '%' : '0'; };
+    function add(parent, tag, content, className) {
+        const element = document.createElement(tag);
+        if (content != null) element.textContent = content;
+        if (className) element.className = className;
+        parent.append(element);
+        return element;
+    }
+    function duration(seconds) {
+        const root = $('duration');
+        root.replaceChildren();
+        const minutes = Math.floor(seconds/60);
+        if (minutes) {
+            root.append(format(minutes));
+            add(root,'i','分');
+        }
+        root.append(String(seconds % 60));
+        add(root,'i','秒');
+    }
+    function plot(data) {
+        const rows = data.trend;
+        const hourly = data.days === 1;
+        const peak = Math.max(0,...rows.map(p => p.visitors));
+        $('plot').parentElement.hidden = !peak;
+        const max = Math.max(2,Math.ceil(peak/2)*2);
+        $('max').textContent = format(max);
+        $('mid').textContent = format(max / 2);
+        const root = $('plot');
+        root.replaceChildren();
+        const step = Math.ceil(rows.length / (innerWidth < 600 ? 5 : 7));
+        rows.forEach((p,i) => {
+            const label = hourly ? p.label + ' 时' : p.label;
+            const text = label + '　访问 ' + format(p.visitors) + ' 人 · 游玩 ' + format(p.players) + ' 人';
+            const btn = add(root,'button',null,'tick');
+            btn.setAttribute('aria-label',text);
+            btn.setAttribute('aria-pressed','false');
+            for (const n of [p.visitors,p.players]) {
+                const rect = add(btn,'b');
+                rect.style.height = 100*n/max + '%';
+                if (n) rect.style.minHeight = '2px';
+            }
+            if (i === 0 || i === rows.length - 1 || (i % step === 0 && rows.length-1-i >= step)) {
+                add(btn,'span',hourly ? p.label + ':00' : p.label);
+            }
+            function select() {
+                const previous = root.querySelector('[aria-pressed="true"]');
+                if (previous) previous.setAttribute('aria-pressed','false');
+                btn.setAttribute('aria-pressed','true');
+                $('point').textContent = text;
+            }
+            btn.addEventListener('click',select);
+            btn.addEventListener('focus',select);
+            btn.addEventListener('pointerenter',select);
+            if (i === rows.length - 1) select();
+        });
+        if (!peak) $('point').textContent = '这段时间还没有记录到访问。';
+    }
+    function list(id,rows,empty,players) {
+        const root = $(id);
+        root.replaceChildren();
+        if (!rows.length) {
+            add(root,'li',empty,'empty');
+            return;
+        }
+        const endings = id === 'endings';
+        const largest = Math.max(...rows.map(r => r.count));
+        for (const row of rows) {
+            const item = add(root,'li');
+            const pair = add(item,'div',null,'pair');
+            add(pair,'span',row.label);
+            add(pair,'b',endings ? percent(row.players,players) : format(row.count)+(id === 'deaths'?' 次':' 人'));
+            if (id === 'deaths' && row.chapter) add(item,'small',row.chapter);
+            if (endings) add(item,'small',format(row.players)+' 人 · 达成 '+format(row.count)+' 次');
+            const fill = add(add(item,'div',null,'track'),'div');
+            bar(fill,endings ? row.players : row.count,endings ? players : largest);
+        }
+    }
+    function render(d) {
+        const now = new Date(Date.parse(d.asOf) + 8*3600*1000).toISOString();
+        const label = d.days === 1 ? d.since : d.since + ' 至 ' + now.slice(5,10);
+        $('stamp').textContent = label+' · 北京时间 '+now.slice(11,19)+' 更新 · 每分钟刷新';
+        for (const id of ['online','playingNow','visitors','views','players','starts','resumes','repeatPlayers','finishes']) {
+            $(id).textContent = format(d[id]);
+        }
+        duration(Math.round(d.avgSeconds));
+        $('deathCount').textContent = format(d.deaths);
+        $('conversion').textContent = percent(d.players,d.visitors);
+        $('starters').textContent = format(d.starters)+' 人';
+        $('completion').textContent = format(d.finishers)+' 人'+(d.players ? ' · '+percent(d.finishers,d.players) : '');
+        bar($('playBar'),d.players,d.visitors);
+        bar($('startBar'),d.starters,d.players);
+        bar($('endBar'),d.finishers,d.players);
+        plot(d);
+        list('chapters',d.chapters,'尚无玩家暂离');
+        list('deaths',d.deathList,'暂无死亡记录');
+        list('endings',d.endings,'尚未达成结局',d.players);
+        for (const tab of tabs) tab.setAttribute('aria-pressed',String(+tab.dataset.days === d.days));
+    }
+    let key = '', days = 1, pending, timer, lastCheck = 0;
+    function busy(value) {
+        for (const control of [$('login'),$('refresh'),...tabs]) control.disabled = value;
+        $('login').textContent = value ? '正在核对…' : '查看统计';
+        $('refresh').setAttribute('aria-busy',String(value));
+    }
+    function message(text='') {
+        $('loginMessage').textContent = text || '刷新或关闭页面后需重新登录';
+        $('loginMessage').classList.toggle('error',!!text);
+    }
+    // 退出时移除已渲染的数字及图表，避免下一次登录看到上一份统计。
+    const clean = $('board').cloneNode(true);
+    function logout(reason='') {
+        key = '';
+        days = 1;
+        clearTimeout(timer);
+        if (pending) pending.abort();
+        pending = null;
+        $('key').value = '';
+        $('board').replaceWith(clean.cloneNode(true));
+        connect();
+        $('gate').hidden = false;
+        busy(false);
+        message(reason);
+    }
+    function schedule() {
+        clearTimeout(timer);
+        if (key && !document.hidden && !pending) {
+            timer = setTimeout(() => load(days),Math.max(0,lastCheck+60000-Date.now()));
+        }
+    }
+    async function load(range) {
+        if (pending || !key) return;
+        const request = pending = new AbortController();
+        const limit = setTimeout(() => request.abort(),12000);
+        clearTimeout(timer);
+        busy(true);
+        message();
+        try {
+            const res = await fetch('/api/insights?days='+range,{
+                headers: {Authorization:'Bearer '+key},
+                signal:request.signal, cache:'no-store', credentials:'omit', redirect:'error'
+            });
+            if (pending !== request) return;
+            if (res.status === 401 || res.status === 403) return logout('口令无效，请重新输入。');
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            if (pending !== request) return;
+            if (data.days !== range || !Array.isArray(data.trend)) throw new Error();
+            render(data);
+            days = range;
+            $('warning').hidden = true;
+            $('board').classList.remove('stale');
+            $('gate').hidden = true;
+            $('board').hidden = false;
+        } catch {
+            if (pending !== request) return;
+            if ($('board').hidden) return logout('暂时无法读取统计，请稍后重试。');
+            $('warning').textContent = '读取失败，当前仍是上次的数据，在线人数可能已过时。';
+            $('warning').hidden = false;
+            $('board').classList.add('stale');
+        } finally {
+            clearTimeout(limit);
+            if (pending === request) {
+                pending = null;
+                busy(false);
+                lastCheck = Date.now();
+                schedule();
+            }
+        }
+    }
+    function connect() {
+        tabs = [...document.querySelectorAll('[data-days]')];
+        for (const tab of tabs) tab.onclick = () => load(+tab.dataset.days);
+        $('logout').onclick = () => logout();
+        $('refresh').onclick = () => load(days);
+    }
+    connect();
+    document.querySelector('form').onsubmit = event => {
+        event.preventDefault();
+        if (pending) return;
+        key = $('key').value.trim();
+        $('key').value = '';
+        if (!key) return message('请先输入管理口令。');
+        load(1);
+    };
+    document.addEventListener('visibilitychange',schedule);
+    window.addEventListener('pagehide',() => logout());
+})();
+</script>
+</body>
+</html>

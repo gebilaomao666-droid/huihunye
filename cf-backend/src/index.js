@@ -1,3 +1,6 @@
+import dashboard from './dashboard.html';
+import { pulse, insights, presence } from './insights.js';
+
 // 回魂夜 后端：Cloudflare Worker + D1
 // 接口路径、请求体、返回字段与 java-backend 的 /api 契约一致（snake_case），前端不用改调用。
 // 任何失败都返回 JSON，前端 api.js 遇到非 2xx/非 JSON 会自动进离线模式。
@@ -22,7 +25,6 @@ const json = (data, status = 200, extra = {}) =>
     new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extra } });
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const randInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo));
 const clip = (s, n) => (typeof s === 'string' && s.length > n ? s.slice(0, n) : s);
 const str = (v, n = 255) => (v == null ? null : clip(String(v), n));
 const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -210,10 +212,10 @@ async function stats(db) {
 }
 
 async function online(db) {
-    const s = await db.prepare('SELECT COUNT(*) AS c FROM sessions WHERE started_at > datetime(\'now\', \'-1 hour\')').first();
+    const s = await presence(db).first();
     const d = await db.prepare('SELECT COUNT(*) AS c FROM deaths WHERE died_at > datetime(\'now\', \'-1 day\')').first();
     return {
-        active_players: s.c + randInt(5, 20), recent_deaths: d.c + randInt(0, 5),
+        active_players: s.playingNow, recent_deaths: d.c,
         message: pick(['还有人在黑暗中挣扎。', '纸人的名单越来越长了。', '老宅里不止你一个人。', '它们都在看着。', '你听到阁楼上的脚步声了吗？', '有人在低声念你的名字。'])
     };
 }
@@ -346,6 +348,16 @@ async function route(req, env) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
     const m = req.method;
+    if (path === '/monitor' && m === 'GET') {
+        return new Response(dashboard, { headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+            'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+            'X-Robots-Tag': 'noindex, nofollow, noarchive'
+        }});
+    }
+    if (path === '/api/pulse' && m === 'POST') return pulse(req, env);
+    if (path === '/api/insights' && m === 'GET') return insights(req, env);
     const seg = path.split('/').filter(Boolean);   // ['api', ...]
     if (seg[0] !== 'api') return json({ error: 'not found' }, 404);
     const rest = seg.slice(1);
@@ -385,13 +397,14 @@ async function route(req, env) {
 
 export default {
     async fetch(req, env) {
-        const cors = corsHeaders(req, env);
+        const privatePage = /^\/(monitor|api\/insights)\/*$/.test(new URL(req.url).pathname);
+        const cors = privatePage ? {} : corsHeaders(req, env);
         if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
         let res;
         try {
             res = await route(req, env);
         } catch (e) {
-            res = json({ error: '它出了点问题。', detail: String(e && e.message || e) }, 500);
+            res = json({ error: '它出了点问题。' }, 500);
         }
         const h = new Headers(res.headers);
         for (const [k, v] of Object.entries(cors)) h.set(k, v);

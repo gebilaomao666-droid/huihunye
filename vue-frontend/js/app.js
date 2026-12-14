@@ -1,4 +1,5 @@
 import { apiPost, apiGet, isApiOffline } from './api.js?v=20261012-end';
+import { startMetrics, metricsAllowed, metricsQueryOff } from './metrics.js?v=20261214-monitor1';
 import { initAudio, resumeAudio, playTone, playHeartbeat, playScream, playKnock, playWhisper, playTinnitus, startBgm, stopBgm, playSuonaPhrase, playJumpscareSfx, setSfxEnabled } from './audio.js?v=20261012-end';
 // v2 音频新增接口用命名空间按需调用(浏览器若还缓存着旧 audio.js 也不会因缺导出而整页报错)
 import * as audioExt from './audio.js?v=20261012-end';
@@ -173,6 +174,7 @@ createApp({
             playerName: '',
             sessionId: null,
             playerId: '',
+            metricsEnabled: metricsAllowed(),
 
             // 游戏状态
             currentNodeId: 'node01',
@@ -469,6 +471,7 @@ createApp({
     },
 
     watch: {
+        menuVisible(open) { this._metrics?.pause(open); },
         // 收集册每次打开都重读本地的死法/墓志铭(死亡、封遗言都在别处写)
         showEndingBook(v) { if (v) this.loadBookData(); }
     },
@@ -476,6 +479,7 @@ createApp({
     mounted() {
         // index.html 的 window.onerror 只在挂载前显示错误页; 挂载后只记日志, 不再整页变红
         window.__hhsAppMounted = true;
+        this._metrics = startMetrics((enabled) => { this.metricsEnabled = enabled; });
         this.playerId = gameRuntime.getPlayerId();
         this.inventory = gameRuntime.normalizeInventory(this.inventory);
 
@@ -519,11 +523,20 @@ createApp({
     },
 
     unmounted() {
+        this._metrics?.stop();
         if (this._easterEggTimer) clearInterval(this._easterEggTimer);
         if (this._keydownHandler) window.removeEventListener('keydown', this._keydownHandler);
     },
 
     methods: {
+        toggleMetrics() {
+            if (metricsQueryOff) {
+                this.showToast('这个链接已关闭统计，请用普通链接打开后再开启。');
+                return;
+            }
+            this._metrics?.setEnabled(!this.metricsEnabled);
+        },
+
         // ===== i18n =====
         t(key) { return t(key); },
 
@@ -809,7 +822,7 @@ createApp({
                 this.showDanmuPreview();
                 this.checkNightOwl();
                 this.ensureSession();            // 会话请求在后台, 不阻塞进入游戏
-                this.enterNode(this._ngRun ? 'ng_01' : 'node01');
+                this.enterNode(this._ngRun ? 'ng_01' : 'node01', { start: true });
             } finally {
                 setTimeout(() => { this._starting = false; this.starting = false; }, 400);
             }
@@ -986,7 +999,10 @@ createApp({
             stopBgm(true);
             if (audioExt.audioReset) audioExt.audioReset();
             this._bgmMood = null;
-            if (!opts.stayOnScreen) this.screen = 'start';
+            if (!opts.stayOnScreen) {
+                this.screen = 'start';
+                this._metrics?.menu();
+            }
             if (opts.keepSnapshot) this.detectResume(); else this.resumeInfo = null;
         },
 
@@ -1115,6 +1131,7 @@ createApp({
             this.currentNodeId = nodeId;
             let node = this.getNodeData(nodeId);
             if (!node) return;
+            if (this.screen === 'game') this._metrics?.enter(node, opts?.start, restore);
             this.probeExt(nodeId);
             // 多周目文本注入
             node = this.injectNewGamePlusText(node);
